@@ -342,6 +342,36 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (formOrcamento) {
+    const csrfInput = formOrcamento.querySelector<HTMLInputElement>('input[name="csrf_token"]');
+    const hpInput = formOrcamento.querySelector<HTMLInputElement>('input[name="website_hp"]');
+
+    async function ensureCsrfToken(): Promise<string> {
+      if (csrfInput && csrfInput.value.trim() !== '') {
+        return csrfInput.value.trim();
+      }
+      try {
+        const res = await fetch('./api/csrf', {
+          method: 'GET',
+          credentials: 'same-origin',
+          headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        });
+        if (res.ok) {
+          const payload = (await res.json()) as { csrf_token?: string };
+          if (payload.csrf_token && csrfInput) {
+            csrfInput.value = payload.csrf_token;
+            return payload.csrf_token;
+          }
+        }
+      } catch {
+        // Ignora erro silenciosamente e valida no submit
+      }
+      return csrfInput?.value.trim() || '';
+    }
+
+    if (csrfInput && csrfInput.value.trim() === '') {
+      void ensureCsrfToken();
+    }
+
     const fields = {
       nome: document.getElementById('nome') as HTMLInputElement | null,
       email: document.getElementById('email') as HTMLInputElement | null,
@@ -403,15 +433,25 @@ document.addEventListener('DOMContentLoaded', () => {
       setLoadingState(true);
 
       try {
-        const formData = new FormData(formOrcamento);
+        const csrfToken = await ensureCsrfToken();
         const response = await fetch(
           formOrcamento.getAttribute('action') || './api/enviar-orcamento',
           {
             method: 'POST',
-            body: formData,
+            credentials: 'same-origin',
             headers: {
+              'Content-Type': 'application/json',
               'X-Requested-With': 'XMLHttpRequest',
             },
+            body: JSON.stringify({
+              csrf_token: csrfToken,
+              website_hp: hpInput?.value || '',
+              nome: nomeVal,
+              email: emailVal,
+              telefone: fields.telefone?.value || '',
+              servico: servicoVal,
+              mensagem: mensagemVal,
+            }),
           }
         );
 
@@ -430,6 +470,7 @@ document.addEventListener('DOMContentLoaded', () => {
             data.whatsapp_url || ''
           );
           formOrcamento.reset();
+          if (csrfInput) csrfInput.value = csrfToken;
         } else {
           const errorMessage =
             (data && Array.isArray(data.errors) && data.errors[0]) ||

@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import net from 'node:net';
 import tls from 'node:tls';
 import {
@@ -15,11 +15,14 @@ import {
   SMTP_USER,
 } from '../config.js';
 import { escapeHtml } from '../renderPage.js';
-
-export interface SessionData {
-  csrfToken: string;
-  lastQuoteSubmitAt: number;
-}
+import {
+  appendSetCookie,
+  buildCookie,
+  createRateLimitValue,
+  RATE_LIMIT_COOKIE_NAME,
+  readRateLimitTimestamp,
+  verifyCsrf,
+} from '../security.js';
 
 export interface QuoteRequestBody {
   csrf_token?: string;
@@ -39,6 +42,7 @@ export interface QuoteResponse {
     errors?: string[];
     whatsapp_url?: string;
   };
+  newRateLimitTimestamp?: number;
 }
 
 function stripHeaderBreaks(value: string): string {
@@ -47,13 +51,6 @@ function stripHeaderBreaks(value: string): string {
 
 function encodeMimeHeader(text: string): string {
   return `=?UTF-8?B?${Buffer.from(stripHeaderBreaks(text), 'utf8').toString('base64')}?=`;
-}
-
-function safeEqual(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, 'utf8');
-  const bufB = Buffer.from(b, 'utf8');
-  if (bufA.length !== bufB.length) return false;
-  return timingSafeEqual(bufA, bufB);
 }
 
 function chunkBase64(input: string): string {
@@ -233,13 +230,103 @@ async function sendViaSmtp(
   }
 }
 
+function parseMultipartFormData(rawBody: string, boundary: string): QuoteRequestBody {
+  const result: Record<string, string> = {};
+  const parts = rawBody.split(`--${boundary}`);
+
+  for (const part of parts) {
+    const trimmed = part.trim();
+    if (!trimmed || trimmed === '--') continue;
+
+    const sepIdx = part.indexOf('\r\n\r\n');
+    if (sepIdx === -1) continue;
+
+    const headerSection = part.slice(0, sepIdx);
+    const valueSection = part.slice(sepIdx + 4).replace(/\r\n$/, '');
+    const nameMatch = headerSection.match(/name="([^"]+)"/);
+    const fieldName = nameMatch?.[1];
+    if (fieldName) {
+      result[fieldName] = valueSection;
+    }
+  }
+
+  return result as QuoteRequestBody;
+}
+
+function parseBodyByContentType(rawBody: string, contentType: string): QuoteRequestBody {
+  const lowerType = contentType.toLowerCase();
+
+  if (lowerType.includes('application/json')) {
+    try {
+      const parsed: unknown = JSON.parse(rawBody);
+      return typeof parsed === 'object' && parsed !== null ? (parsed as QuoteRequestBody) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  if (lowerType.includes('multipart/form-data')) {
+    const boundaryMatch = contentType.match(/boundary=(?:"([^"]+)"|([^;\s]+))/i);
+    const boundary = boundaryMatch?.[1] ?? boundaryMatch?.[2] ?? '';
+    return boundary ? parseMultipartFormData(rawBody, boundary) : {};
+  }
+
+  const params = new URLSearchParams(rawBody);
+  const result: Record<string, string> = {};
+  for (const [key, value] of params.entries()) {
+    result[key] = value;
+  }
+  return result as QuoteRequestBody;
+}
+
+async function readRawRequestBody(req: IncomingMessage, maxBytes = 64 * 1024): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let total = 0;
+
+    req.on('data', (chunk: Buffer) => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        reject(new Error('PAYLOAD_TOO_LARGE'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+export async function parseRequestToQuoteBody(
+  req: IncomingMessage & { body?: unknown }
+): Promise<QuoteRequestBody> {
+  const contentType = req.headers['content-type'] || '';
+
+  if (req.body !== undefined) {
+    if (typeof req.body === 'string') {
+      return parseBodyByContentType(req.body, contentType);
+    }
+    if (Buffer.isBuffer(req.body)) {
+      return parseBodyByContentType(req.body.toString('utf8'), contentType);
+    }
+    if (typeof req.body === 'object' && req.body !== null) {
+      return req.body as QuoteRequestBody;
+    }
+  }
+
+  const rawBody = await readRawRequestBody(req);
+  return parseBodyByContentType(rawBody, contentType);
+}
+
 export async function handleEnviarOrcamento(
   body: QuoteRequestBody,
-  session: SessionData
+  cookieHeader: string | undefined
 ): Promise<QuoteResponse> {
-  // 1. Validacao CSRF
+  // 1. Validacao CSRF stateless via HMAC + cookie HttpOnly
   const csrfPosted = typeof body.csrf_token === 'string' ? body.csrf_token : '';
-  if (!csrfPosted || !session.csrfToken || !safeEqual(session.csrfToken, csrfPosted)) {
+  if (!verifyCsrf(csrfPosted, cookieHeader)) {
     return {
       statusCode: 403,
       payload: {
@@ -262,10 +349,11 @@ export async function handleEnviarOrcamento(
     };
   }
 
-  // 3. Rate limit (intervalo minimo de 10s por sessao)
+  // 3. Rate limit stateless (intervalo minimo de 10s via cookie assinado)
   const nowSec = Math.floor(Date.now() / 1000);
-  if (session.lastQuoteSubmitAt > 0 && nowSec - session.lastQuoteSubmitAt < 10) {
-    const wait = 10 - (nowSec - session.lastQuoteSubmitAt);
+  const lastSubmit = readRateLimitTimestamp(cookieHeader);
+  if (lastSubmit > 0 && nowSec - lastSubmit < 10) {
+    const wait = 10 - (nowSec - lastSubmit);
     return {
       statusCode: 429,
       payload: {
@@ -403,8 +491,6 @@ export async function handleEnviarOrcamento(
     );
   }
 
-  session.lastQuoteSubmitAt = nowSec;
-
   const whatsappResumo = `Olá! Sou ${rawNome} e acabei de enviar uma solicitação de orçamento no site da CROMOFORTE para o serviço: ${rawServico}.`;
   const whatsappUrl = `https://wa.me/${CONTACT_WHATSAPP_NUMBER}?text=${encodeURIComponent(whatsappResumo)}`;
 
@@ -415,5 +501,56 @@ export async function handleEnviarOrcamento(
       message: 'Solicitação enviada com sucesso! Nossa equipe técnica retornará em breve.',
       whatsapp_url: whatsappUrl,
     },
+    newRateLimitTimestamp: nowSec,
   };
+}
+
+export async function handleEnviarOrcamentoHttp(
+  req: IncomingMessage & { body?: unknown },
+  res: ServerResponse
+): Promise<void> {
+  const sendJson = (statusCode: number, payload: unknown): void => {
+    const bodyStr = JSON.stringify(payload);
+    res.writeHead(statusCode, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Length': Buffer.byteLength(bodyStr, 'utf8'),
+    });
+    res.end(bodyStr);
+  };
+
+  if ((req.method || 'GET').toUpperCase() !== 'POST') {
+    sendJson(405, {
+      success: false,
+      message: 'Método não permitido. Utilize POST.',
+    });
+    return;
+  }
+
+  try {
+    const parsedBody = await parseRequestToQuoteBody(req);
+    const result = await handleEnviarOrcamento(parsedBody, req.headers.cookie);
+
+    if (result.newRateLimitTimestamp !== undefined) {
+      appendSetCookie(
+        res,
+        buildCookie(RATE_LIMIT_COOKIE_NAME, createRateLimitValue(result.newRateLimitTimestamp), 60)
+      );
+    }
+
+    sendJson(result.statusCode, result.payload);
+  } catch (err) {
+    if (err instanceof Error && err.message === 'PAYLOAD_TOO_LARGE') {
+      sendJson(413, {
+        success: false,
+        message: 'Conteúdo da solicitação excede o limite permitido.',
+      });
+      return;
+    }
+    console.error('CROMOFORTE quote endpoint error:', err);
+    sendJson(500, {
+      success: false,
+      message: 'Erro interno ao processar sua solicitação.',
+    });
+  }
 }

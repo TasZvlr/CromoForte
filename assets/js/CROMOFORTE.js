@@ -290,6 +290,34 @@ document.addEventListener('DOMContentLoaded', () => {
         submitLabel.textContent = isLoading ? 'Enviando...' : 'Enviar Mensagem';
     }
     if (formOrcamento) {
+        const csrfInput = formOrcamento.querySelector('input[name="csrf_token"]');
+        const hpInput = formOrcamento.querySelector('input[name="website_hp"]');
+        async function ensureCsrfToken() {
+            if (csrfInput && csrfInput.value.trim() !== '') {
+                return csrfInput.value.trim();
+            }
+            try {
+                const res = await fetch('./api/csrf', {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                });
+                if (res.ok) {
+                    const payload = (await res.json());
+                    if (payload.csrf_token && csrfInput) {
+                        csrfInput.value = payload.csrf_token;
+                        return payload.csrf_token;
+                    }
+                }
+            }
+            catch {
+                // Ignora erro silenciosamente e valida no submit
+            }
+            return csrfInput?.value.trim() || '';
+        }
+        if (csrfInput && csrfInput.value.trim() === '') {
+            void ensureCsrfToken();
+        }
         const fields = {
             nome: document.getElementById('nome'),
             email: document.getElementById('email'),
@@ -341,13 +369,23 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             setLoadingState(true);
             try {
-                const formData = new FormData(formOrcamento);
+                const csrfToken = await ensureCsrfToken();
                 const response = await fetch(formOrcamento.getAttribute('action') || './api/enviar-orcamento', {
                     method: 'POST',
-                    body: formData,
+                    credentials: 'same-origin',
                     headers: {
+                        'Content-Type': 'application/json',
                         'X-Requested-With': 'XMLHttpRequest',
                     },
+                    body: JSON.stringify({
+                        csrf_token: csrfToken,
+                        website_hp: hpInput?.value || '',
+                        nome: nomeVal,
+                        email: emailVal,
+                        telefone: fields.telefone?.value || '',
+                        servico: servicoVal,
+                        mensagem: mensagemVal,
+                    }),
                 });
                 let data = null;
                 try {
@@ -360,6 +398,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     showFeedback('success', data.message ||
                         'Solicitação enviada com sucesso! Nossa equipe técnica retornará em breve.', data.whatsapp_url || '');
                     formOrcamento.reset();
+                    if (csrfInput)
+                        csrfInput.value = csrfToken;
                 }
                 else {
                     const errorMessage = (data && Array.isArray(data.errors) && data.errors[0]) ||
