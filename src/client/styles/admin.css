@@ -1,0 +1,366 @@
+:root {
+  --bg-dark: #0f172a;
+  --bg-darker: #0b1121;
+  --bg-card: #1e293b;
+  --accent-blue: #0ea5e9;
+  --accent-blue-hover: #38bdf8;
+  --text-white: #f8fafc;
+  --text-gray: #94a3b8;
+  --border-color: #334155;
+  --success: #10b981;
+  --error: #ef4444;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  font-family: 'Poppins', system-ui, sans-serif;
+  background-color: var(--bg-dark);
+  color: var(--text-white);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.5;
+}
+
+.adm-topbar {
+  background-color: var(--bg-darker);
+  border-bottom: 1px solid var(--border-color);
+  padding: 0.9rem 1.5rem;
+}
+
+.adm-topbar-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.adm-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.adm-badge {
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  background: rgba(14, 165, 233, 0.16);
+  border: 1px solid rgba(14, 165, 233, 0.4);
+  color: var(--accent-blue-hover);
+}
+
+.adm-user-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.adm-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 1.75rem 1.5rem;
+}
+
+.adm-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 1.5rem;
+}
+
+.adm-login-wrap {
+  display: flex;
+  justify-content: center;
+  padding-block: 3rem;
+}
+
+.adm-login-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 2.25rem;
+}
+
+.adm-login-header {
+  text-align: center;
+  margin-bottom: 1.75rem;
+}
+
+.adm-login-header svg {
+  width: 36px;
+  height: 36px;
+  color: var(--accent-blue);
+  margin: 0 auto 0.65rem;
+}
+
+.adm-login-header h1 {
+  font-size: 1.25rem;
+  margin-bottom: 0.35rem;
+}
+
+.adm-login-header p {
+  font-size: 0.86rem;
+  color: var(--text-gray);
+}
+
+.adm-field {
+  margin-bottom: 1rem;
+}
+
+.adm-field label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+  color: var(--text-gray);
+}
+
+.adm-input,
+.adm-select,
+.adm-textarea {
+  width: 100%;
+  background-color: var(--bg-dark);
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  padding: 0.68rem 0.9rem;
+  color: var(--text-white);
+  font-family: inherit;
+  font-size: 0.9rem;
+}
+
+.adm-textarea {
+  min-height: 82px;
+  resize: vertical;
+}
+
+.adm-input:focus,
+.adm-select:focus,
+.adm-textarea:focus {
+  outline: none;
+  border-color: var(--accent-blue);
+}
+
+.adm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.6rem 1.05rem;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  text-decoration: none;
+  color: var(--text-white);
+}
+
+.adm-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.adm-btn--primary {
+  background-color: var(--accent-blue);
+  color: #0b1121;
+}
+
+.adm-btn--primary:hover {
+  background-color: var(--accent-blue-hover);
+}
+
+.adm-btn--ghost {
+  background-color: rgba(15, 23, 42, 0.7);
+  border-color: var(--border-color);
+}
+
+.adm-btn--danger {
+  background-color: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+}
+
+.adm-btn--full {
+  width: 100%;
+}
+
+.adm-alert {
+  padding: 0.8rem 1rem;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  margin-bottom: 1rem;
+}
+
+.adm-alert--error {
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #fecaca;
+}
+
+.adm-alert--success {
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #a7f3d0;
+}
+
+.adm-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.adm-kpi-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 1.25rem;
+}
+
+.adm-kpi-label {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--text-gray);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.adm-kpi-val {
+  font-size: 1.9rem;
+  font-weight: 800;
+  color: var(--accent-blue-hover);
+}
+
+.adm-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 0.85rem;
+}
+
+.adm-tab {
+  padding: 0.55rem 1rem;
+  border-radius: 8px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-gray);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.adm-tab.is-active {
+  background-color: var(--accent-blue);
+  border-color: var(--accent-blue);
+  color: #0b1121;
+}
+
+.adm-grid-2 {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.adm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.adm-item {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.adm-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.adm-code {
+  font-family: ui-monospace, Consolas, monospace;
+  color: var(--accent-blue-hover);
+  font-weight: 700;
+}
+
+.adm-meta {
+  font-size: 0.83rem;
+  color: var(--text-gray);
+}
+
+.adm-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.adm-thumbs a {
+  display: inline-block;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  overflow: hidden;
+  width: 74px;
+  height: 58px;
+}
+
+.adm-thumbs img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.adm-row-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+footer {
+  background-color: var(--bg-darker);
+  border-top: 1px solid var(--border-color);
+  padding: 1.15rem;
+  text-align: center;
+}
+
+.adm-footer-copy {
+  font-size: 0.8rem;
+  color: var(--text-gray);
+}
+
+@media (max-width: 920px) {
+  .adm-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}

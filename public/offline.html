@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f172a">
+  <title>Sem Conexão | CROMOFORTE</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+      background-color: #0b1121;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      text-align: center;
+    }
+    .card {
+      max-width: 480px;
+      background-color: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 2.5rem 2rem;
+    }
+    svg { margin: 0 auto 1.25rem; display: block; }
+    h1 { font-size: 1.45rem; margin-bottom: 0.65rem; letter-spacing: 0.04em; }
+    h1 span { color: #0ea5e9; }
+    p { font-size: 0.94rem; color: #94a3b8; line-height: 1.65; margin-bottom: 1.5rem; }
+    a.btn {
+      display: inline-block;
+      text-decoration: none;
+      background-color: #0ea5e9;
+      color: #0b1121;
+      border-radius: 10px;
+      padding: 0.85rem 1.6rem;
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <svg width="76" height="76" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CROMOFORTE">
+      <rect width="64" height="64" rx="16" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+      <circle cx="32" cy="32" r="21" stroke="#cbd5e1" stroke-width="3.5"/>
+      <path d="M41.5 22.8A13.5 13.5 0 1 0 41.5 41.2" stroke="#0ea5e9" stroke-width="6.5" stroke-linecap="round"/>
+    </svg>
+    <h1>CROMO<span>FORTE</span> — Modo Offline</h1>
+    <p>
+      Seu dispositivo está sem conexão com a internet no momento. Por segurança, o envio de orçamentos e a consulta em tempo real de etapas de pedidos exigem conexão ativa.
+    </p>
+    <a href="/" class="btn">Tentar Reconectar</a>
+  </main>
+</body>
+</html>
