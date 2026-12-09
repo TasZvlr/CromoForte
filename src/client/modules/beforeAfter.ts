@@ -1,3 +1,12 @@
+export interface PrefillQuoteDetail {
+  partName?: string;
+  serviceTitle?: string;
+}
+
+export function dispatchPrefillQuote(detail: PrefillQuoteDetail): void {
+  window.dispatchEvent(new CustomEvent<PrefillQuoteDetail>('cromoforte:prefill-quote', { detail }));
+}
+
 export function initBeforeAfterComparator(): void {
   const stage = document.getElementById('ba-stage');
   const handle = document.getElementById('ba-handle');
@@ -6,6 +15,7 @@ export function initBeforeAfterComparator(): void {
   const caseTitle = document.getElementById('ba-case-title');
   const caseCategory = document.getElementById('ba-case-category');
   const caseDesc = document.getElementById('ba-case-desc');
+  const quoteSimilarBtn = document.getElementById('ba-quote-similar') as HTMLButtonElement | null;
   const caseButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-ba-case]'));
 
   if (!stage || !handle) return;
@@ -115,13 +125,21 @@ export function initBeforeAfterComparator(): void {
           if (fallbackAfter) afterImg.src = fallbackAfter;
         };
         afterImg.src = afterSrc || fallbackAfter;
-        afterImg.alt = `${title} — Depois da cromagem CROMOFORTE`;
+        afterImg.alt = `${title} — Depois da cromagem Cromoforte`;
       }
 
       if (caseTitle) caseTitle.textContent = title;
       if (caseCategory) caseCategory.textContent = cat;
       if (caseDesc) caseDesc.textContent = desc;
+      if (quoteSimilarBtn) quoteSimilarBtn.dataset.partRef = title;
       setPosition(50);
+    });
+  });
+
+  quoteSimilarBtn?.addEventListener('click', () => {
+    const refTitle = quoteSimilarBtn.dataset.partRef || caseTitle?.textContent || '';
+    dispatchPrefillQuote({
+      partName: refTitle ? `Peça semelhante a: ${refTitle}` : '',
     });
   });
 

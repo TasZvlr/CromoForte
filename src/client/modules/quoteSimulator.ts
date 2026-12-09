@@ -2,9 +2,11 @@ import {
   ALLOWED_UPLOAD_MIMES,
   MAX_QUOTE_FILES,
   MAX_UPLOAD_FILE_BYTES,
+  SUBSTRATE_MATERIALS,
 } from '../../shared/constants.js';
 import { quoteSimulatorSchema } from '../../shared/schemas.js';
 import type { QuoteSubmissionResponseDto } from '../../shared/types.js';
+import type { PrefillQuoteDetail } from './beforeAfter.js';
 
 export function formatPhoneBR(value: string): string {
   const digits = value.replace(/\D/g, '').slice(0, 11);
@@ -17,10 +19,85 @@ export function formatPhoneBR(value: string): string {
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7, 11)}`;
 }
 
+/**
+ * Redimensiona fotos muito pesadas de celular (> 650 KB) para ate 1600px em JPEG de alta nitidez,
+ * garantindo upload rapido em 4G e evitando o limite de 4.5 MB de payload em funcoes Serverless (Vercel).
+ */
+export async function optimizeImageForUpload(file: File): Promise<File> {
+  if (file.size <= 650 * 1024) {
+    return file;
+  }
+
+  return new Promise<File>((resolve) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const maxDim = 1600;
+      let { width, height } = img;
+
+      if (width > maxDim || height > maxDim) {
+        const ratio = Math.min(maxDim / width, maxDim / height);
+        width = Math.max(1, Math.round(width * ratio));
+        height = Math.max(1, Math.round(height * ratio));
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(file);
+        return;
+      }
+
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob || blob.size >= file.size) {
+            resolve(file);
+            return;
+          }
+          const baseName = file.name.replace(/\.[^.]+$/, '') || 'peca';
+          resolve(
+            new File([blob], `${baseName}.jpg`, {
+              type: 'image/jpeg',
+              lastModified: Date.now(),
+            })
+          );
+        },
+        'image/jpeg',
+        0.84
+      );
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+
+    img.src = objectUrl;
+  });
+}
+
 export function initQuoteSimulator(): void {
   const form = document.getElementById('form-simulador') as HTMLFormElement | null;
   const serviceButtons = document.querySelectorAll<HTMLButtonElement>('[data-select-service]');
+  const materialButtons = document.querySelectorAll<HTMLButtonElement>('[data-select-material]');
   const servicoSelect = document.getElementById('servico') as HTMLSelectElement | null;
+  const materialSelect = document.getElementById('substrateMaterial') as HTMLSelectElement | null;
+  const materialTipText = document.getElementById('material-live-tip-text');
+  const conditionSelect = document.getElementById('partCondition') as HTMLSelectElement | null;
+  const conditionCards = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('[data-pick-condition]')
+  );
+  const segmentRadios = Array.from(
+    document.querySelectorAll<HTMLInputElement>('input[name="customerSegment"]')
+  );
+  const b2bExtraRow = document.getElementById('b2b-extra-row');
+  const vehicleSelect = document.getElementById('vehicleType') as HTMLSelectElement | null;
+  const partInput = document.getElementById('partName') as HTMLInputElement | null;
   const simuladorSection = document.getElementById('simulador');
   const phoneInput = document.getElementById('customerPhone') as HTMLInputElement | null;
   const fileInput = document.getElementById('quote-photos') as HTMLInputElement | null;
@@ -29,29 +106,110 @@ export function initQuoteSimulator(): void {
   const submitBtn = document.getElementById('btn-submit-quote') as HTMLButtonElement | null;
   const submitLabel = document.getElementById('btn-submit-quote-label');
 
-  // Pre-selecao a partir dos cards de servico
+  function highlightField(el: HTMLElement | null): void {
+    if (!el) return;
+    el.classList.remove('is-invalid');
+    el.classList.add('is-highlighted');
+    window.setTimeout(() => el.classList.remove('is-highlighted'), 1600);
+  }
+
+  function selectServiceByTitle(serviceName: string): void {
+    if (!servicoSelect || !serviceName) return;
+    const optionMatch = Array.from(servicoSelect.options).find((opt) => opt.value === serviceName);
+    if (optionMatch) {
+      servicoSelect.value = serviceName;
+      highlightField(servicoSelect);
+    }
+  }
+
+  // 1. Pre-selecao a partir dos cards de servico
   serviceButtons.forEach((button) => {
     button.addEventListener('click', () => {
       const serviceName = button.getAttribute('data-select-service') || '';
       simuladorSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-      if (servicoSelect && serviceName) {
-        const optionMatch = Array.from(servicoSelect.options).find(
-          (opt) => opt.value === serviceName
-        );
-        if (optionMatch) {
-          servicoSelect.value = serviceName;
-          servicoSelect.classList.remove('is-invalid');
-          servicoSelect.classList.add('is-highlighted');
-          window.setTimeout(() => servicoSelect.classList.remove('is-highlighted'), 1600);
-        }
-      }
-
-      window.setTimeout(() => {
-        const partInput = document.getElementById('partName') as HTMLInputElement | null;
-        partInput?.focus({ preventScroll: true });
-      }, 450);
+      selectServiceByTitle(serviceName);
+      window.setTimeout(() => partInput?.focus({ preventScroll: true }), 450);
     });
+  });
+
+  // 2. Pre-selecao a partir da Matriz de Materiais
+  function updateMaterialLiveTip(): void {
+    if (!materialSelect || !materialTipText) return;
+    const found = SUBSTRATE_MATERIALS.find((m) => m.value === materialSelect.value);
+    if (found) {
+      materialTipText.textContent = `${found.compatibilityBadge}: ${found.technicalNote}`;
+    }
+  }
+
+  materialSelect?.addEventListener('change', updateMaterialLiveTip);
+  updateMaterialLiveTip();
+
+  materialButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const matVal = btn.getAttribute('data-select-material') || '';
+      simuladorSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (materialSelect && matVal) {
+        materialSelect.value = matVal;
+        updateMaterialLiveTip();
+        highlightField(materialSelect);
+      }
+      window.setTimeout(() => partInput?.focus({ preventScroll: true }), 450);
+    });
+  });
+
+  // 3. Pre-preenchimento a partir da Galeria / Antes e Depois
+  window.addEventListener('cromoforte:prefill-quote', (ev: Event) => {
+    const customEv = ev as CustomEvent<PrefillQuoteDetail>;
+    const detail = customEv.detail;
+    simuladorSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (detail.serviceTitle) {
+      selectServiceByTitle(detail.serviceTitle);
+    }
+    if (detail.partName && partInput) {
+      partInput.value = detail.partName;
+      highlightField(partInput);
+    }
+    window.setTimeout(() => partInput?.focus({ preventScroll: true }), 450);
+  });
+
+  // 4. Alternancia de Perfil Automotivo/Particular vs Industrial B2B
+  segmentRadios.forEach((radio) => {
+    radio.addEventListener('change', () => {
+      segmentRadios.forEach((r) => {
+        r.closest('.segment-pill')?.classList.toggle('is-selected', r.checked);
+      });
+      const isB2b = radio.value === 'industrial_b2b' && radio.checked;
+      if (b2bExtraRow) {
+        b2bExtraRow.hidden = !isB2b;
+      }
+      if (isB2b && vehicleSelect && !vehicleSelect.value) {
+        vehicleSelect.value = 'industrial_outro';
+      }
+    });
+  });
+
+  // 5. Sincronizacao do Guia Visual de Estado da Peca
+  function syncConditionCards(selectedValue: string): void {
+    conditionCards.forEach((card) => {
+      const match = card.dataset.pickCondition === selectedValue;
+      card.classList.toggle('is-selected', match);
+      card.setAttribute('aria-pressed', String(match));
+    });
+  }
+
+  conditionCards.forEach((card) => {
+    card.addEventListener('click', () => {
+      const val = card.dataset.pickCondition || '';
+      if (conditionSelect && val) {
+        conditionSelect.value = val;
+        conditionSelect.classList.remove('is-invalid');
+        syncConditionCards(val);
+      }
+    });
+  });
+
+  conditionSelect?.addEventListener('change', () => {
+    syncConditionCards(conditionSelect.value);
   });
 
   phoneInput?.addEventListener('input', () => {
@@ -102,25 +260,32 @@ export function initQuoteSimulator(): void {
     feedbackEl.textContent = '';
   }
 
-  fileInput?.addEventListener('change', () => {
+  fileInput?.addEventListener('change', async () => {
     clearFeedback();
     const incoming = Array.from(fileInput.files ?? []);
-    for (const f of incoming) {
+    fileInput.value = '';
+
+    for (const rawFile of incoming) {
       if (selectedFiles.length >= MAX_QUOTE_FILES) {
         showError(`Limite máximo de ${MAX_QUOTE_FILES} fotos atingido.`);
         break;
       }
-      if (!allowedMimes.has(f.type)) {
-        showError(`Formato não permitido (${f.name}). Use apenas JPEG, PNG ou WebP.`);
+      if (!allowedMimes.has(rawFile.type)) {
+        showError(`Formato não permitido (${rawFile.name}). Use apenas JPEG, PNG ou WebP.`);
         continue;
       }
-      if (f.size > MAX_UPLOAD_FILE_BYTES) {
-        showError(`A foto "${f.name}" excede 5 MB.`);
+      if (rawFile.size > 15 * 1024 * 1024) {
+        showError(`A foto "${rawFile.name}" é muito grande (máximo 15 MB antes da otimização).`);
         continue;
       }
-      selectedFiles.push(f);
+
+      const optimized = await optimizeImageForUpload(rawFile);
+      if (optimized.size > MAX_UPLOAD_FILE_BYTES) {
+        showError(`A foto "${rawFile.name}" excede 4 MB mesmo após otimização.`);
+        continue;
+      }
+      selectedFiles.push(optimized);
     }
-    fileInput.value = '';
     renderFilePreviews();
   });
 
@@ -153,23 +318,29 @@ export function initQuoteSimulator(): void {
     submitBtn.disabled = loading;
     submitBtn.classList.toggle('is-loading', loading);
     submitLabel.textContent = loading
-      ? 'Registrando protocolo...'
-      : 'Gerar Protocolo e Solicitar Orçamento';
+      ? 'Registrando pedido e fotos...'
+      : 'Registrar Pedido e Abrir Resumo no WhatsApp';
   }
 
   form.addEventListener('submit', async (event: SubmitEvent) => {
     event.preventDefault();
     clearFeedback();
 
+    const activeSegment =
+      segmentRadios.find((r) => r.checked)?.value || 'automotivo_particular';
+
     const rawValues = {
-      vehicleType:
-        (document.getElementById('vehicleType') as HTMLSelectElement | null)?.value || '',
-      partName: (document.getElementById('partName') as HTMLInputElement | null)?.value || '',
+      customerSegment: activeSegment,
+      companyDocument:
+        (document.getElementById('companyDocument') as HTMLInputElement | null)?.value || '',
+      vehicleType: vehicleSelect?.value || '',
+      partName: partInput?.value || '',
+      substrateMaterial: materialSelect?.value || 'nao_sei',
       serviceTitle: servicoSelect?.value || '',
-      partCondition:
-        (document.getElementById('partCondition') as HTMLSelectElement | null)?.value || '',
+      partCondition: conditionSelect?.value || '',
       customerName:
         (document.getElementById('customerName') as HTMLInputElement | null)?.value || '',
+      cityState: (document.getElementById('cityState') as HTMLInputElement | null)?.value || '',
       customerEmail:
         (document.getElementById('customerEmail') as HTMLInputElement | null)?.value || '',
       customerPhone: phoneInput?.value || '',
@@ -200,11 +371,15 @@ export function initQuoteSimulator(): void {
       const csrfToken = await ensureCsrfToken();
       const fd = new FormData();
       fd.set('csrf_token', csrfToken);
+      fd.set('customerSegment', rawValues.customerSegment);
+      fd.set('companyDocument', rawValues.companyDocument);
       fd.set('vehicleType', rawValues.vehicleType);
       fd.set('partName', rawValues.partName);
+      fd.set('substrateMaterial', rawValues.substrateMaterial);
       fd.set('serviceTitle', rawValues.serviceTitle);
       fd.set('partCondition', rawValues.partCondition);
       fd.set('customerName', rawValues.customerName);
+      fd.set('cityState', rawValues.cityState);
       fd.set('customerEmail', rawValues.customerEmail);
       fd.set('customerPhone', rawValues.customerPhone);
       fd.set('notes', rawValues.notes);
@@ -233,6 +408,15 @@ export function initQuoteSimulator(): void {
       const submittedPhoneLast4 = rawValues.customerPhone.replace(/\D+/g, '').slice(-4);
       form.reset();
       if (csrfInput) csrfInput.value = csrfToken;
+      const cityInput = document.getElementById('cityState') as HTMLInputElement | null;
+      if (cityInput) cityInput.value = 'Salvador - BA';
+      syncConditionCards('');
+      updateMaterialLiveTip();
+      segmentRadios.forEach((r, idx) => {
+        r.checked = idx === 0;
+        r.closest('.segment-pill')?.classList.toggle('is-selected', idx === 0);
+      });
+      if (b2bExtraRow) b2bExtraRow.hidden = true;
       selectedFiles = [];
       renderFilePreviews();
 
@@ -261,17 +445,17 @@ export function initQuoteSimulator(): void {
           const copyBtn = document.createElement('button');
           copyBtn.type = 'button';
           copyBtn.className = 'btn btn--secondary btn--sm';
-          copyBtn.textContent = 'Copiar Código';
+          copyBtn.textContent = 'Copiar Protocolo';
           copyBtn.addEventListener('click', () => {
             void navigator.clipboard?.writeText(code).then(() => {
-              copyBtn.textContent = 'Código Copiado!';
+              copyBtn.textContent = 'Copiado!';
             });
           });
 
           const trackNowBtn = document.createElement('button');
           trackNowBtn.type = 'button';
-          trackNowBtn.className = 'btn btn--primary btn--sm';
-          trackNowBtn.textContent = 'Consultar Rastreio Agora';
+          trackNowBtn.className = 'btn btn--secondary btn--sm';
+          trackNowBtn.textContent = 'Ver Linha do Tempo';
           trackNowBtn.addEventListener('click', () => {
             const trackCodeEl = document.getElementById('track-code') as HTMLInputElement | null;
             const trackVerEl = document.getElementById('track-verifier') as HTMLInputElement | null;
@@ -282,21 +466,19 @@ export function initQuoteSimulator(): void {
             trackFormEl?.requestSubmit();
           });
 
-          actionsWrap.append(copyBtn, trackNowBtn);
-
           if (payload.isWhatsappConfigured && payload.whatsappUrl) {
             const waAnchor = document.createElement('a');
             waAnchor.href = payload.whatsappUrl;
             waAnchor.target = '_blank';
             waAnchor.rel = 'noopener noreferrer';
-            waAnchor.className = 'btn btn--secondary btn--sm';
-            waAnchor.textContent = 'Enviar Resumo no WhatsApp';
+            waAnchor.className = 'btn btn--primary btn--sm';
+            waAnchor.textContent = 'Abrir Conversa no WhatsApp';
             actionsWrap.appendChild(waAnchor);
 
-            // Tenta abrir em nova aba mantendo o link de fallback visivel
             window.open(payload.whatsappUrl, '_blank', 'noopener,noreferrer');
           }
 
+          actionsWrap.append(copyBtn, trackNowBtn);
           box.append(codeSpan, actionsWrap);
           feedbackEl.appendChild(box);
         }

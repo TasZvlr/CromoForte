@@ -1,20 +1,22 @@
 /* ==========================================================================
-   CROMOFORTE - Design System Modern Dark Mode Automotivo e Industrial
-   Organizado por blocos numerados para manutencao limpa e escalavel.
+   Cromoforte - Design System Dark Mode Automotivo e Industrial
+   Paleta: Preto, Grafite, Prata Metalico, Branco e Azul Ciano.
    ========================================================================== */
 
 /* --- 1. VARIAVEIS E TOKENS (:root) --- */
 :root {
-  --bg-dark: #0f172a;
-  --bg-darker: #0b1121;
-  --bg-card: #1e293b;
-  --bg-elevated: #253449;
-  --accent-blue: #0ea5e9;
-  --accent-blue-hover: #38bdf8;
+  --bg-dark: #0e1015;
+  --bg-darker: #08090c;
+  --bg-card: #161922;
+  --bg-elevated: #1f2430;
+  --accent-blue: #06b6d4;
+  --accent-blue-hover: #22d3ee;
+  --silver-bright: #e4e7ec;
   --text-white: #f8fafc;
-  --text-gray: #94a3b8;
-  --text-muted: #64748b;
-  --border-color: #334155;
+  --text-gray: #a3acb9;
+  --text-muted: #6c7687;
+  --border-color: #282e3c;
+  --border-chrome: rgba(226, 232, 240, 0.16);
   --success: #10b981;
   --warning: #f59e0b;
   --error: #ef4444;
@@ -22,6 +24,23 @@
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
+}
+
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 1rem;
+  z-index: 3000;
+  padding: 0.7rem 1.1rem;
+  border-radius: 8px;
+  background-color: var(--accent-blue);
+  color: #08090c;
+  font-weight: 700;
+  transition: top 0.2s ease;
+}
+
+.skip-link:focus {
+  top: 0.85rem;
 }
 
 /* --- 2. RESET, BASE E ACESSIBILIDADE --- */
@@ -170,26 +189,58 @@ ol {
   height: auto;
 }
 
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.brand-wordmark {
+  font-family: 'Poppins', sans-serif;
+  font-size: 1.32rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1;
+}
+
+.brand-wordmark-main {
+  background: linear-gradient(135deg, #ffffff 0%, #e4e4e7 55%, #a1a1aa 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.brand-wordmark-accent {
+  color: var(--accent-blue, #0ea5e9);
+}
+
 .brand-logo-img {
-  height: auto;
-  object-fit: contain;
+  display: block;
+  object-fit: cover;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
 .brand-logo-img--header {
-  max-width: 185px;
-  max-height: 48px;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
 }
 
 .brand-logo-img--hero {
-  max-width: 130px;
-  max-height: 130px;
+  width: 164px;
+  height: 164px;
+  border-radius: 22px;
   margin-inline: auto;
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  box-shadow: 0 18px 42px rgba(14, 165, 233, 0.24), 0 8px 24px rgba(0, 0, 0, 0.5);
 }
 
 .brand-logo-img--footer,
 .brand-logo-img--admin {
-  max-width: 165px;
-  max-height: 42px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
 }
 
 .btn {
@@ -406,15 +457,22 @@ html.js-reveal-ready [data-reveal].is-revealed {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.45rem;
   padding: 0.45rem 1.15rem;
   border-radius: 999px;
-  background: rgba(14, 165, 233, 0.12);
-  border: 1px solid rgba(14, 165, 233, 0.35);
+  background: rgba(6, 182, 212, 0.12);
+  border: 1px solid rgba(34, 211, 238, 0.35);
   color: var(--accent-blue-hover);
   font-size: 0.82rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.03em;
   margin-bottom: 1.25rem;
+}
+
+.hero-badge svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
 }
 
 .hero-title {
@@ -450,6 +508,61 @@ html.js-reveal-ready [data-reveal].is-revealed {
   align-items: center;
   justify-content: center;
   gap: 1rem;
+}
+
+.hero-quick-track {
+  margin-top: 1.15rem;
+}
+
+.hero-track-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  color: var(--text-gray);
+  transition: color 0.2s ease;
+}
+
+.hero-track-link svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent-blue);
+}
+
+.hero-track-link:hover {
+  color: var(--accent-blue-hover);
+}
+
+.hero-pillars {
+  margin-top: 3rem;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem;
+  text-align: left;
+}
+
+.hero-pillar {
+  background: linear-gradient(180deg, rgba(31, 36, 48, 0.85) 0%, rgba(22, 25, 34, 0.9) 100%);
+  border: 1px solid var(--border-color);
+  box-shadow: inset 0 1px 0 var(--border-chrome);
+  border-radius: 12px;
+  padding: 1rem 1.1rem;
+}
+
+.hero-pillar strong {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-white);
+  margin-bottom: 0.2rem;
+}
+
+.hero-pillar span {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--text-gray);
+  line-height: 1.45;
 }
 
 /* --- 7. NOSSOS SERVICOS --- */
@@ -1099,10 +1212,30 @@ html.js-reveal-ready [data-reveal].is-revealed {
 .lightbox-caption {
   padding: 1.35rem 1.75rem;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 1.25rem;
   border-top: 1px solid var(--border-color);
+}
+
+.lightbox-caption-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.lightbox-caption-top {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.25rem;
+}
+
+.lightbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  flex-shrink: 0;
 }
 
 .lightbox-meta-category {
@@ -1112,7 +1245,6 @@ html.js-reveal-ready [data-reveal].is-revealed {
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--accent-blue);
-  margin-bottom: 0.25rem;
 }
 
 .lightbox-meta-title {
@@ -1128,100 +1260,491 @@ html.js-reveal-ready [data-reveal].is-revealed {
 
 .lightbox-counter {
   flex-shrink: 0;
-  font-size: 0.85rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--text-gray);
-  background-color: rgba(15, 23, 42, 0.7);
+  background-color: rgba(8, 9, 12, 0.7);
   border: 1px solid var(--border-color);
-  padding: 0.35rem 0.75rem;
+  padding: 0.2rem 0.65rem;
   border-radius: 999px;
   font-variant-numeric: tabular-nums;
 }
 
-/* --- 11. VISUALIZADOR 3D AUTOMOTIVO --- */
-.viewer3d-card {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: 16px;
-  overflow: hidden;
-  max-width: 1020px;
-  margin-inline: auto;
+.portfolio-gallery-block {
+  margin-top: 4rem;
+  padding-top: 3.5rem;
+  border-top: 1px solid var(--border-color);
 }
 
-.viewer3d-toolbar {
-  padding: 1rem 1.5rem;
-  border-bottom: 1px solid var(--border-color);
+/* --- 11. MATRIZ DE MATERIAIS, ENVIO NACIONAL, DEPOIMENTOS E FAQ --- */
+.materials-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.35rem;
+}
+
+.material-card {
+  background: linear-gradient(180deg, rgba(31, 36, 48, 0.65) 0%, var(--bg-card) 100%);
+  border: 1px solid var(--border-color);
+  box-shadow: inset 0 1px 0 var(--border-chrome);
+  border-radius: 14px;
+  padding: 1.65rem;
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.25s ease, transform 0.25s ease;
+}
+
+.material-card:hover {
+  border-color: var(--accent-blue);
+  transform: translateY(-3px);
+}
+
+.material-card-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.85rem;
+  gap: 0.55rem;
+  margin-bottom: 0.85rem;
 }
 
-.viewer3d-finishes {
+.material-title {
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--text-white);
+}
+
+.material-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.24rem 0.65rem;
+  border-radius: 999px;
+}
+
+.material-badge--direct {
+  background-color: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #6ee7b7;
+}
+
+.material-badge--special {
+  background-color: rgba(6, 182, 212, 0.14);
+  border: 1px solid rgba(34, 211, 238, 0.4);
+  color: var(--accent-blue-hover);
+}
+
+.material-badge--review {
+  background-color: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  color: #fcd34d;
+}
+
+.material-note {
+  font-size: 0.89rem;
+  color: var(--text-gray);
+  line-height: 1.6;
+  flex-grow: 1;
+  margin-bottom: 1.3rem;
+}
+
+.shipping-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.shipping-step-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: inset 0 1px 0 var(--border-chrome);
+  border-radius: 14px;
+  padding: 1.65rem 1.45rem;
+}
+
+.shipping-step-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.1rem;
+}
+
+.shipping-step-num {
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: rgba(226, 232, 240, 0.35);
+  font-variant-numeric: tabular-nums;
+}
+
+.shipping-step-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background-color: rgba(6, 182, 212, 0.12);
+  border: 1px solid rgba(6, 182, 212, 0.32);
+  color: var(--accent-blue-hover);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.shipping-step-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.shipping-cta-bar {
+  margin-top: 2rem;
+  padding: 1.4rem 1.75rem;
+  border-radius: 14px;
+  background: linear-gradient(90deg, rgba(6, 182, 212, 0.12) 0%, rgba(22, 25, 34, 0.95) 100%);
+  border: 1px solid rgba(6, 182, 212, 0.35);
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
 }
 
-.finish-chip {
-  padding: 0.42rem 0.9rem;
-  border-radius: 999px;
-  border: 1px solid var(--border-color);
-  background-color: var(--bg-dark);
+.shipping-cta-bar strong {
+  display: block;
+  font-size: 1rem;
+  color: var(--text-white);
+  margin-bottom: 0.2rem;
+}
+
+.shipping-cta-bar p {
+  font-size: 0.88rem;
   color: var(--text-gray);
-  font-size: 0.8rem;
+}
+
+.shipping-cta-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.google-review-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem;
+  border-radius: 14px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  margin-bottom: 1.75rem;
+}
+
+.google-review-info {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.google-review-stars {
+  color: #fbbf24;
+  font-size: 1.25rem;
+  letter-spacing: 0.08em;
+}
+
+.google-review-info strong {
+  display: block;
+  font-size: 0.98rem;
+}
+
+.google-review-info span {
+  font-size: 0.85rem;
+  color: var(--text-gray);
+}
+
+.testimonials-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.35rem;
+}
+
+.testimonial-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: inset 0 1px 0 var(--border-chrome);
+  border-radius: 14px;
+  padding: 1.65rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.testimonial-stars {
+  color: #fbbf24;
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  margin-bottom: 0.8rem;
+}
+
+.testimonial-quote {
+  font-size: 0.93rem;
+  color: var(--silver-bright);
+  line-height: 1.65;
+  flex-grow: 1;
+  margin-bottom: 1.2rem;
+}
+
+.testimonial-author strong {
+  display: block;
+  font-size: 0.92rem;
+  color: var(--text-white);
+}
+
+.testimonial-author span {
+  display: block;
+  font-size: 0.79rem;
+  color: var(--accent-blue-hover);
+  margin-top: 0.15rem;
+}
+
+.segment-selector {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.segment-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  background-color: var(--bg-dark);
+  border: 1px solid var(--border-color);
+  cursor: pointer;
+  font-size: 0.88rem;
   font-weight: 600;
+  color: var(--text-gray);
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
 }
 
-.finish-chip.is-active {
-  background-color: var(--accent-blue);
+.segment-pill input {
+  accent-color: var(--accent-blue);
+}
+
+.segment-pill.is-selected {
   border-color: var(--accent-blue);
-  color: #0b1121;
+  background-color: rgba(6, 182, 212, 0.12);
+  color: var(--text-white);
 }
 
-.viewer3d-viewport {
-  position: relative;
-  width: 100%;
-  height: 440px;
-  background: radial-gradient(circle at 50% 42%, #1e293b 0%, #0b1121 82%);
+.inline-tech-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: 10px;
+  background-color: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-color);
+  font-size: 0.82rem;
+  color: var(--text-gray);
+  margin-bottom: 1.15rem;
+}
+
+.inline-tech-tip svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent-blue-hover);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.condition-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 0.75rem;
+}
+
+.condition-guide-card {
+  text-align: left;
+  padding: 0.8rem 0.95rem;
+  border-radius: 10px;
+  background-color: var(--bg-dark);
+  border: 1px solid var(--border-color);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.condition-guide-card:hover {
+  border-color: rgba(34, 211, 238, 0.5);
+}
+
+.condition-guide-card.is-selected {
+  border-color: var(--accent-blue);
+  background-color: rgba(6, 182, 212, 0.12);
+}
+
+.condition-guide-step {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent-blue-hover);
+  margin-bottom: 0.15rem;
+}
+
+.condition-guide-title {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--text-white);
+  margin-bottom: 0.2rem;
+}
+
+.condition-guide-desc {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--text-gray);
+  line-height: 1.45;
+}
+
+.care-warranty-details {
+  margin-top: 1.75rem;
+  border-radius: 12px;
+  background-color: var(--bg-dark);
+  border: 1px solid var(--border-color);
   overflow: hidden;
 }
 
-.viewer3d-viewport canvas {
-  width: 100% !important;
-  height: 100% !important;
+.care-warranty-details[open] {
+  border-color: rgba(6, 182, 212, 0.45);
 }
 
-.viewer3d-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
+.care-warranty-summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 1rem 1.25rem;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: 1rem;
-  background: rgba(11, 17, 33, 0.72);
-  backdrop-filter: blur(4px);
-  text-align: center;
-  padding: 1.5rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-white);
 }
 
-.viewer3d-overlay.is-hidden {
+.care-warranty-summary::-webkit-details-marker {
   display: none;
 }
 
-.viewer3d-hint {
-  padding: 0.85rem 1.5rem;
-  border-top: 1px solid var(--border-color);
-  font-size: 0.82rem;
-  color: var(--text-gray);
+.care-warranty-summary-left {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.care-warranty-summary svg {
+  width: 18px;
+  height: 18px;
+  color: var(--accent-blue-hover);
+  flex-shrink: 0;
+}
+
+.care-rules-grid {
+  padding: 0 1.25rem 1.25rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.care-rule-item {
+  padding: 0.95rem 1rem;
+  border-radius: 10px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+}
+
+.care-rule-item strong {
+  display: block;
+  font-size: 0.87rem;
+  color: var(--accent-blue-hover);
+  margin-bottom: 0.3rem;
+}
+
+.care-rule-item p {
+  font-size: 0.81rem;
+  color: var(--text-gray);
+  line-height: 1.55;
+}
+
+.faq-container {
+  max-width: 860px;
+  margin-inline: auto;
+}
+
+.faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.faq-item {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: border-color 0.2s ease;
+}
+
+.faq-item[open] {
+  border-color: rgba(6, 182, 212, 0.5);
+}
+
+.faq-question {
+  list-style: none;
+  cursor: pointer;
+  padding: 1.15rem 1.35rem;
+  display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 1rem;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--text-white);
+}
+
+.faq-question::-webkit-details-marker {
+  display: none;
+}
+
+.faq-question svg {
+  width: 18px;
+  height: 18px;
+  color: var(--accent-blue);
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.faq-item[open] .faq-question svg {
+  transform: rotate(180deg);
+}
+
+.faq-answer {
+  padding: 0 1.35rem 1.25rem;
+  color: var(--text-gray);
+  font-size: 0.92rem;
+  line-height: 1.68;
+}
+
+.contact-subnote {
+  display: block;
+  font-size: 0.81rem;
+  font-weight: 400;
+  color: var(--text-gray);
+  margin-top: 0.2rem;
+}
+
+.contact-info-value--highlight {
+  color: var(--accent-blue-hover);
+  font-weight: 700;
 }
 
 /* --- 12. SIMULADOR DE ORCAMENTO E PROTOCOLO --- */
@@ -1719,7 +2242,11 @@ footer {
 /* --- 15. RESPONSIVIDADE E PREFERS-REDUCED-MOTION --- */
 @media (max-width: 1080px) {
   .services-grid,
-  .gallery-grid {
+  .gallery-grid,
+  .materials-grid,
+  .testimonials-grid,
+  .shipping-steps-grid,
+  .hero-pillars {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -1797,6 +2324,13 @@ footer {
 
   .services-grid,
   .gallery-grid,
+  .materials-grid,
+  .testimonials-grid,
+  .shipping-steps-grid,
+  .hero-pillars,
+  .segment-selector,
+  .condition-guide-grid,
+  .care-rules-grid,
   .differentials-list,
   .form-row,
   .tracker-form {
@@ -1821,15 +2355,19 @@ footer {
     min-width: 0;
   }
 
-  .viewer3d-viewport {
-    height: 330px;
-  }
-
   .lightbox-caption,
   .ba-meta {
     flex-direction: column;
     align-items: flex-start;
     padding: 1.15rem;
+  }
+
+  .lightbox-actions {
+    width: 100%;
+  }
+
+  .lightbox-actions .btn {
+    flex: 1 1 auto;
   }
 
   .whatsapp-float {
@@ -1855,5 +2393,48 @@ footer {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Impressao limpa do comprovante de rastreamento */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  #cabecalho,
+  #inicio,
+  #servicos,
+  #materiais,
+  #portfolio,
+  #envio-nacional,
+  #sobre,
+  #avaliacoes,
+  #simulador,
+  #faq,
+  #contato,
+  footer,
+  .whatsapp-float,
+  #form-rastreio {
+    display: none !important;
+  }
+
+  #rastreio,
+  .panel-card,
+  .tracker-summary,
+  .timeline-step,
+  .care-warranty-details,
+  .care-rule-item {
+    background: #ffffff !important;
+    color: #111827 !important;
+    border-color: #cbd5e1 !important;
+    box-shadow: none !important;
+    opacity: 1 !important;
+  }
+
+  .section-title {
+    background: none !important;
+    color: #111827 !important;
   }
 }

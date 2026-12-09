@@ -1,7 +1,15 @@
 import './styles/admin.css';
-import { ORDER_STAGES, QUOTE_STATUSES } from '../shared/constants.js';
-import type { AdminDashboardKpisDto } from '../shared/types.js';
+import {
+  CUSTOMER_SEGMENTS,
+  ORDER_STAGES,
+  PART_CONDITIONS,
+  QUOTE_STATUSES,
+  SUBSTRATE_MATERIALS,
+  getOrderStageLabel,
+} from '../shared/constants.js';
+import type { AdminDashboardKpisDto, PublicCompanyProfileDto } from '../shared/types.js';
 import { refreshIcons } from './modules/icons.js';
+import { optimizeImageForUpload } from './modules/quoteSimulator.js';
 
 interface AdminServiceRow {
   id: number;
@@ -45,14 +53,30 @@ interface AdminBeforeAfterRow {
   sortOrder: number;
 }
 
+interface AdminTestimonialRow {
+  id: number;
+  customerName: string;
+  customerRoleOrCity: string;
+  partOrVehicle: string;
+  serviceTitle: string;
+  rating: number;
+  quoteText: string;
+  isActive: boolean;
+  sortOrder: number;
+}
+
 interface AdminQuoteRow {
   id: number;
   trackingCode: string;
+  customerSegment: string;
   customerName: string;
   customerEmail: string;
   customerPhoneDigits: string;
+  cityState: string;
+  companyDocument: string;
   vehicleType: string;
   partName: string;
+  substrateMaterial: string;
   serviceTitleSnapshot: string;
   partCondition: string;
   notes: string;
@@ -81,13 +105,22 @@ interface AdminOrderRow {
 interface OverviewPayload {
   success: boolean;
   kpis: AdminDashboardKpisDto;
+  company: PublicCompanyProfileDto;
   services: AdminServiceRow[];
   categories: AdminCategoryRow[];
   galleryItems: AdminGalleryRow[];
   beforeAfterItems: AdminBeforeAfterRow[];
+  testimonials: AdminTestimonialRow[];
   quotes: AdminQuoteRow[];
   orders: AdminOrderRow[];
 }
+
+const QUOTE_STATUS_LABELS: Record<string, string> = {
+  pending: 'Pendente (Novo)',
+  reviewing: 'Em análise técnica',
+  converted: 'Aprovado / Em bancada',
+  archived: 'Arquivado',
+};
 
 function slugifyText(input: string): string {
   return input
@@ -99,6 +132,12 @@ function slugifyText(input: string): string {
     .slice(0, 80);
 }
 
+function buildCustomerWhatsappUrl(phoneDigits: string, message: string): string {
+  const clean = phoneDigits.replace(/\D+/g, '');
+  const e164 = clean.startsWith('55') && clean.length >= 12 ? clean : `55${clean}`;
+  return `https://wa.me/${e164}?text=${encodeURIComponent(message)}`;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   refreshIcons();
 
@@ -108,6 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const loginView = document.getElementById('adm-login-view');
   const appView = document.getElementById('adm-app-view');
+  const ephemeralWarnEl = document.getElementById('adm-ephemeral-warning');
   const logoutBtn = document.getElementById('adm-logout-btn') as HTMLButtonElement | null;
   const loginForm = document.getElementById('adm-login-form') as HTMLFormElement | null;
   const loginError = document.getElementById('adm-login-error');
@@ -122,7 +162,7 @@ document.addEventListener('DOMContentLoaded', () => {
     toastEl.textContent = msg;
     window.setTimeout(() => {
       toastEl.hidden = true;
-    }, 4000);
+    }, 4200);
   }
 
   async function apiJson<T>(url: string, method: string, body?: unknown): Promise<T> {
@@ -142,9 +182,10 @@ document.addEventListener('DOMContentLoaded', () => {
     return json;
   }
 
-  async function uploadPublicImage(file: File): Promise<string> {
+  async function uploadPublicImage(rawFile: File): Promise<string> {
+    const optimized = await optimizeImageForUpload(rawFile);
     const fd = new FormData();
-    fd.append('file', file);
+    fd.append('file', optimized);
     const res = await fetch('/api/admin/upload', {
       method: 'POST',
       credentials: 'same-origin',
@@ -167,6 +208,10 @@ document.addEventListener('DOMContentLoaded', () => {
     setVal('kpi-active-orders', kpis.activeOrders);
     setVal('kpi-completed-orders', kpis.completedOrders);
     setVal('kpi-total-gallery', kpis.totalGalleryProjects);
+
+    if (ephemeralWarnEl) {
+      ephemeralWarnEl.hidden = !kpis.isEphemeralDb;
+    }
   }
 
   async function loadOverview(): Promise<void> {
@@ -204,7 +249,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const metaRight = document.createElement('span');
       metaRight.className = 'adm-meta';
-      metaRight.textContent = `Cliente: ${order.customerName} | Serviço: ${order.serviceTitle}`;
+      metaRight.textContent = `Cliente: ${order.customerName} | Tel: ${order.customerPhoneDigits} | Serviço: ${order.serviceTitle}`;
       head.append(codeEl, metaRight);
 
       const controls = document.createElement('div');
@@ -212,7 +257,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const stageSelect = document.createElement('select');
       stageSelect.className = 'adm-select';
-      stageSelect.style.maxWidth = '280px';
+      stageSelect.style.maxWidth = '270px';
       for (const st of ORDER_STAGES) {
         const opt = document.createElement('option');
         opt.value = String(st.stage);
@@ -225,19 +270,29 @@ document.addEventListener('DOMContentLoaded', () => {
       noteInput.type = 'text';
       noteInput.className = 'adm-input';
       noteInput.style.flex = '1';
-      noteInput.placeholder = 'Nota pública visível no rastreio (opcional)';
+      noteInput.style.minWidth = '220px';
+      noteInput.placeholder = 'Nota pública visível ao cliente (opcional)';
       noteInput.value = order.publicNote || '';
+
+      const internalInput = document.createElement('input');
+      internalInput.type = 'text';
+      internalInput.className = 'adm-input';
+      internalInput.style.flex = '1';
+      internalInput.style.minWidth = '200px';
+      internalInput.placeholder = 'Observação interna da oficina (privada)';
+      internalInput.value = order.internalNote || '';
 
       const saveBtn = document.createElement('button');
       saveBtn.type = 'button';
       saveBtn.className = 'adm-btn adm-btn--primary';
-      saveBtn.textContent = 'Atualizar Etapa';
+      saveBtn.textContent = 'Salvar Etapa';
       saveBtn.addEventListener('click', async () => {
         try {
           saveBtn.disabled = true;
           await apiJson(`/api/admin/orders/${order.id}/stage`, 'PATCH', {
             stage: Number(stageSelect.value),
             publicNote: noteInput.value.trim() || null,
+            internalNote: internalInput.value.trim() || null,
           });
           showToast(`Pedido ${order.trackingCode} atualizado.`);
           await loadOverview();
@@ -248,7 +303,15 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       });
 
-      controls.append(stageSelect, noteInput, saveBtn);
+      const waMsg = `Olá ${order.customerName}! A *Cromoforte* informa que o protocolo *${order.trackingCode}* (${order.partSummary}) encontra-se na etapa: *${getOrderStageLabel(order.currentStage)}*.`;
+      const waBtn = document.createElement('a');
+      waBtn.href = buildCustomerWhatsappUrl(order.customerPhoneDigits, waMsg);
+      waBtn.target = '_blank';
+      waBtn.rel = 'noopener noreferrer';
+      waBtn.className = 'adm-btn adm-btn--whatsapp';
+      waBtn.textContent = 'Avisar no WhatsApp';
+
+      controls.append(stageSelect, noteInput, internalInput, saveBtn, waBtn);
       card.append(head, controls);
       list.appendChild(card);
     }
@@ -277,14 +340,35 @@ document.addEventListener('DOMContentLoaded', () => {
       const title = document.createElement('span');
       title.className = 'adm-code';
       title.textContent = `${q.trackingCode} — ${q.partName} (${q.serviceTitleSnapshot})`;
+
+      const tagsWrap = document.createElement('div');
+      tagsWrap.className = 'adm-tags';
+
+      const isB2b = q.customerSegment === 'industrial_b2b';
+      const segBadge = document.createElement('span');
+      segBadge.className = `adm-badge${isB2b ? ' adm-badge--b2b' : ''}`;
+      segBadge.textContent =
+        CUSTOMER_SEGMENTS.find((s) => s.value === q.customerSegment)?.shortLabel ||
+        q.customerSegment;
+
       const statusSpan = document.createElement('span');
       statusSpan.className = 'adm-badge';
-      statusSpan.textContent = q.status;
-      head.append(title, statusSpan);
+      statusSpan.textContent = QUOTE_STATUS_LABELS[q.status] || q.status;
+
+      tagsWrap.append(segBadge, statusSpan);
+      head.append(title, tagsWrap);
+
+      const matLabel =
+        SUBSTRATE_MATERIALS.find((m) => m.value === q.substrateMaterial)?.label ||
+        q.substrateMaterial;
+      const condLabel =
+        PART_CONDITIONS.find((c) => c.value === q.partCondition)?.label || q.partCondition;
 
       const details = document.createElement('p');
       details.className = 'adm-meta';
-      details.textContent = `${q.customerName} | ${q.customerEmail} | Tel: ${q.customerPhoneDigits} | Estado: ${q.partCondition}`;
+      const b2bChunk = q.companyDocument ? ` | Empresa: ${q.companyDocument}` : '';
+      const cityChunk = q.cityState ? ` | Cidade: ${q.cityState}` : '';
+      details.textContent = `${q.customerName}${b2bChunk}${cityChunk} | Tel: ${q.customerPhoneDigits} | ${q.customerEmail} | Material: ${matLabel} | Estado: ${condLabel}`;
 
       const notesP = document.createElement('p');
       notesP.style.fontSize = '0.88rem';
@@ -300,6 +384,7 @@ document.addEventListener('DOMContentLoaded', () => {
           a.href = att.url;
           a.target = '_blank';
           a.rel = 'noopener noreferrer';
+          a.title = `Abrir foto em tamanho real: ${att.originalFilename}`;
           const img = document.createElement('img');
           img.src = att.url;
           img.alt = att.originalFilename;
@@ -314,11 +399,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const statusSel = document.createElement('select');
       statusSel.className = 'adm-select';
-      statusSel.style.maxWidth = '200px';
+      statusSel.style.maxWidth = '230px';
       for (const st of QUOTE_STATUSES) {
         const opt = document.createElement('option');
         opt.value = st;
-        opt.textContent = st;
+        opt.textContent = QUOTE_STATUS_LABELS[st] || st;
         opt.selected = st === q.status;
         statusSel.appendChild(opt);
       }
@@ -326,7 +411,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const applyBtn = document.createElement('button');
       applyBtn.type = 'button';
       applyBtn.className = 'adm-btn adm-btn--primary';
-      applyBtn.textContent = 'Salvar Status / Avançar p/ Avaliação';
+      applyBtn.textContent = 'Salvar Status';
       applyBtn.addEventListener('click', async () => {
         try {
           await apiJson(`/api/admin/quotes/${q.id}/status`, 'PATCH', {
@@ -339,7 +424,15 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       });
 
-      actions.append(statusSel, applyBtn);
+      const waReplyMsg = `Olá ${q.customerName}! Aqui é da equipe técnica da *Cromoforte* (Salvador - BA). Recebemos sua solicitação *${q.trackingCode}* para a peça *${q.partName}*.`;
+      const waReplyBtn = document.createElement('a');
+      waReplyBtn.href = buildCustomerWhatsappUrl(q.customerPhoneDigits, waReplyMsg);
+      waReplyBtn.target = '_blank';
+      waReplyBtn.rel = 'noopener noreferrer';
+      waReplyBtn.className = 'adm-btn adm-btn--whatsapp';
+      waReplyBtn.textContent = 'Responder no WhatsApp';
+
+      actions.append(statusSel, applyBtn, waReplyBtn);
       card.appendChild(actions);
       list.appendChild(card);
     }
@@ -356,7 +449,7 @@ document.addEventListener('DOMContentLoaded', () => {
     formCard.innerHTML = `
       <h3 style="margin-bottom:1rem">Novo Serviço</h3>
       <div class="adm-field"><label>Título</label><input name="title" class="adm-input" required></div>
-      <div class="adm-field"><label>Ícone Lucide (ex: cog, sparkles, wrench)</label><input name="iconName" class="adm-input" value="cog" required></div>
+      <div class="adm-field"><label>Ícone Lucide (ex: cog, sparkles, wrench, shield-check)</label><input name="iconName" class="adm-input" value="cog" required></div>
       <div class="adm-field"><label>Descrição</label><textarea name="description" class="adm-textarea" required></textarea></div>
       <div class="adm-field"><label><input type="checkbox" name="isFeatured"> Destaque Industrial</label></div>
       <button type="submit" class="adm-btn adm-btn--primary adm-btn--full">Adicionar Serviço</button>
@@ -483,12 +576,18 @@ document.addEventListener('DOMContentLoaded', () => {
     const catOpts = data.categories
       .map((c) => `<option value="${c.id}">${c.name}</option>`)
       .join('');
+    const srvOpts = [
+      '<option value="">Sem vínculo específico</option>',
+      ...data.services.map((s) => `<option value="${s.id}">${s.title}</option>`),
+    ].join('');
+
     formCard.innerHTML = `
       <h3 style="margin-bottom:1rem">Novo Projeto na Galeria</h3>
       <div class="adm-field"><label>Categoria</label><select name="categoryId" class="adm-select" required>${catOpts}</select></div>
+      <div class="adm-field"><label>Serviço Vinculado (pré-seleciona no botão "Orçar peça parecida")</label><select name="serviceId" class="adm-select">${srvOpts}</select></div>
       <div class="adm-field"><label>Título da Peça</label><input name="title" class="adm-input" required></div>
       <div class="adm-field"><label>Descrição Técnica</label><textarea name="description" class="adm-textarea" required></textarea></div>
-      <div class="adm-field"><label>Upload de Imagem (JPEG/PNG/WebP)</label><input type="file" name="imageFile" accept="image/jpeg,image/png,image/webp" class="adm-input" required></div>
+      <div class="adm-field"><label>Upload de Foto Real (JPEG/PNG/WebP)</label><input type="file" name="imageFile" accept="image/jpeg,image/png,image/webp" class="adm-input" required></div>
       <button type="submit" class="adm-btn adm-btn--primary adm-btn--full">Publicar na Galeria</button>
     `;
 
@@ -503,13 +602,14 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         const uploadedUrl = await uploadPublicImage(file);
         const title = String(fd.get('title') || '').trim();
+        const rawSrvId = String(fd.get('serviceId') || '').trim();
         await apiJson('/api/admin/gallery', 'POST', {
           categoryId: Number(fd.get('categoryId')),
-          serviceId: null,
+          serviceId: rawSrvId ? Number(rawSrvId) : null,
           title,
           description: String(fd.get('description') || '').trim(),
           imagePath: uploadedUrl,
-          altText: `${title} — CROMOFORTE`,
+          altText: `${title} — Cromoforte`,
           isActive: true,
           sortOrder: data.galleryItems.length + 1,
         });
@@ -562,8 +662,8 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="adm-field"><label>Título da Peça</label><input name="title" class="adm-input" required></div>
       <div class="adm-field"><label>Rótulo de Segmento</label><input name="categoryLabel" class="adm-input" placeholder="Ex: Restauração Automotiva" required></div>
       <div class="adm-field"><label>Descrição</label><textarea name="description" class="adm-textarea" required></textarea></div>
-      <div class="adm-field"><label>Foto ANTES (Opcional — usa SVG se vazio)</label><input type="file" name="beforeFile" accept="image/jpeg,image/png,image/webp" class="adm-input"></div>
-      <div class="adm-field"><label>Foto DEPOIS (Opcional — usa SVG se vazio)</label><input type="file" name="afterFile" accept="image/jpeg,image/png,image/webp" class="adm-input"></div>
+      <div class="adm-field"><label>Foto ANTES (Opcional — usa ilustração provisória se vazio)</label><input type="file" name="beforeFile" accept="image/jpeg,image/png,image/webp" class="adm-input"></div>
+      <div class="adm-field"><label>Foto DEPOIS (Opcional — usa ilustração provisória se vazio)</label><input type="file" name="afterFile" accept="image/jpeg,image/png,image/webp" class="adm-input"></div>
       <button type="submit" class="adm-btn adm-btn--primary adm-btn--full">Salvar Comparativo</button>
     `;
 
@@ -625,6 +725,259 @@ document.addEventListener('DOMContentLoaded', () => {
     root.appendChild(grid);
   }
 
+  function renderTestimonialsTab(root: HTMLElement, data: OverviewPayload): void {
+    const grid = document.createElement('div');
+    grid.className = 'adm-grid-2';
+
+    const formCard = document.createElement('form');
+    formCard.className = 'adm-card';
+    formCard.innerHTML = `
+      <h3 style="margin-bottom:0.5rem">Cadastrar Depoimento Real</h3>
+      <p class="adm-meta" style="margin-bottom:1rem">A seção pública de avaliações só aparece no site quando houver depoimentos reais cadastrados ou link oficial do Google.</p>
+      <div class="adm-field"><label>Nome do Cliente ou Empresa</label><input name="customerName" class="adm-input" placeholder="Ex: Carlos Mendes / Oficina Clássicos BA" required></div>
+      <div class="adm-field"><label>Cidade ou Perfil (Opcional)</label><input name="customerRoleOrCity" class="adm-input" placeholder="Ex: Salvador - BA"></div>
+      <div class="adm-field"><label>Peça ou Veículo Atendido</label><input name="partOrVehicle" class="adm-input" placeholder="Ex: Para-choques Opala 1978" required></div>
+      <div class="adm-field"><label>Serviço Executado (Opcional)</label><input name="serviceTitle" class="adm-input" placeholder="Ex: Cromagem Decorativa"></div>
+      <div class="adm-field"><label>Nota (1 a 5 estrelas)</label><select name="rating" class="adm-select"><option value="5" selected>5 Estrelas</option><option value="4">4 Estrelas</option><option value="3">3 Estrelas</option></select></div>
+      <div class="adm-field"><label>Relato do Cliente</label><textarea name="quoteText" class="adm-textarea" required></textarea></div>
+      <button type="submit" class="adm-btn adm-btn--primary adm-btn--full">Publicar Depoimento</button>
+    `;
+
+    formCard.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(formCard);
+      try {
+        await apiJson('/api/admin/testimonials', 'POST', {
+          customerName: String(fd.get('customerName') || '').trim(),
+          customerRoleOrCity: String(fd.get('customerRoleOrCity') || '').trim(),
+          partOrVehicle: String(fd.get('partOrVehicle') || '').trim(),
+          serviceTitle: String(fd.get('serviceTitle') || '').trim(),
+          rating: Number(fd.get('rating') || 5),
+          quoteText: String(fd.get('quoteText') || '').trim(),
+          isActive: true,
+          sortOrder: data.testimonials.length + 1,
+        });
+        showToast('Depoimento publicado com sucesso.');
+        await loadOverview();
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Erro ao publicar depoimento.', true);
+      }
+    });
+
+    const list = document.createElement('div');
+    list.className = 'adm-list';
+    if (data.testimonials.length === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'adm-meta';
+      empty.textContent =
+        'Nenhum depoimento cadastrado ainda. A seção permanece oculta no site até o primeiro cadastro real.';
+      list.appendChild(empty);
+    } else {
+      for (const t of data.testimonials) {
+        const item = document.createElement('div');
+        item.className = 'adm-item';
+        const head = document.createElement('div');
+        head.className = 'adm-item-head';
+        const strong = document.createElement('strong');
+        strong.textContent = `${t.customerName} — ${t.partOrVehicle} (${t.rating}★)`;
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'adm-btn adm-btn--danger';
+        delBtn.textContent = 'Excluir';
+        delBtn.addEventListener('click', async () => {
+          await apiJson(`/api/admin/testimonials/${t.id}`, 'DELETE');
+          showToast('Depoimento removido.');
+          await loadOverview();
+        });
+        head.append(strong, delBtn);
+
+        const quoteP = document.createElement('p');
+        quoteP.className = 'adm-meta';
+        quoteP.textContent = `“${t.quoteText}”`;
+        item.append(head, quoteP);
+        list.appendChild(item);
+      }
+    }
+
+    grid.append(formCard, list);
+    root.appendChild(grid);
+  }
+
+  function renderSettingsTab(root: HTMLElement, data: OverviewPayload): void {
+    const c = data.company;
+    const card = document.createElement('form');
+    card.className = 'adm-card';
+    card.style.maxWidth = '880px';
+
+    card.innerHTML = `
+      <h3 style="margin-bottom:0.4rem">Identidade Oficial &amp; Dados Comerciais da Cromoforte</h3>
+      <p class="adm-meta" style="margin-bottom:1.25rem">Campos deixados em branco ficam ocultos no site público automaticamente, sem exibir informações falsas.</p>
+
+      <div class="adm-field">
+        <label>Logo Oficial da Cromoforte (envie PNG/WebP/JPEG ou deixe vazio para usar a marca vetorial provisória)</label>
+        <div id="adm-logo-preview-box" class="adm-logo-preview"></div>
+        <div class="adm-row-inline">
+          <input type="file" id="adm-logo-file" accept="image/jpeg,image/png,image/webp" class="adm-input" style="max-width:340px">
+          <input type="text" name="logoUrl" id="adm-logo-url" class="adm-input" style="flex:1" placeholder="URL da logo (preenchido automaticamente no upload)">
+          <button type="button" id="adm-logo-clear" class="adm-btn adm-btn--ghost">Usar Marca Provisória</button>
+        </div>
+      </div>
+
+      <div class="adm-field-grid">
+        <div class="adm-field">
+          <label>WhatsApp Oficial com DDI + DDD (apenas números)</label>
+          <input name="whatsappE164" class="adm-input" required>
+        </div>
+        <div class="adm-field">
+          <label>Telefone / WhatsApp para Exibição</label>
+          <input name="phoneDisplay" class="adm-input" required>
+        </div>
+      </div>
+
+      <div class="adm-field-grid">
+        <div class="adm-field">
+          <label>Cidade / Região Base</label>
+          <input name="cityRegion" class="adm-input" required>
+        </div>
+        <div class="adm-field">
+          <label>E-mail Corporativo (deixe vazio até definir)</label>
+          <input type="email" name="email" class="adm-input" placeholder="contato@cromoforte.com.br">
+        </div>
+      </div>
+
+      <div class="adm-field">
+        <label><input type="checkbox" name="acceptsNationalShipping"> Exibir selo de recebimento nacional via Correios e Transportadoras</label>
+      </div>
+
+      <div class="adm-field-grid">
+        <div class="adm-field">
+          <label>Endereço Físico Completo (deixe vazio até definir)</label>
+          <input name="address" class="adm-input" placeholder="Rua, número, bairro — Salvador - BA">
+        </div>
+        <div class="adm-field">
+          <label>Horário de Funcionamento (deixe vazio até definir)</label>
+          <input name="businessHours" class="adm-input" placeholder="Ex: Seg a Sex, 08h às 17h30">
+        </div>
+      </div>
+
+      <div class="adm-field-grid">
+        <div class="adm-field">
+          <label>Selo de Experiência / Trajetória (Opcional — ex: "12 Anos")</label>
+          <input name="yearsExperienceLabel" class="adm-input" placeholder="Deixe vazio para não exibir número">
+        </div>
+        <div class="adm-field">
+          <label>Rótulo de Nota no Google (Opcional — ex: "4.9 ★ no Google Maps")</label>
+          <input name="googleRatingLabel" class="adm-input">
+        </div>
+      </div>
+
+      <div class="adm-field">
+        <label>Link Oficial do Perfil no Google Maps / Google Empresas (Opcional)</label>
+        <input name="googleReviewsUrl" class="adm-input" placeholder="https://g.page/...">
+      </div>
+
+      <div class="adm-field">
+        <label>História / Apresentação Institucional (deixe vazio para manter o texto técnico padrão)</label>
+        <textarea name="aboutHistory" class="adm-textarea" rows="4"></textarea>
+      </div>
+
+      <button type="submit" id="adm-save-settings" class="adm-btn adm-btn--primary">Salvar Configurações da Empresa</button>
+    `;
+
+    const setField = (name: string, val: string): void => {
+      const el = card.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | null;
+      if (el) el.value = val;
+    };
+
+    setField('logoUrl', c.logoUrl);
+    setField('whatsappE164', c.whatsappE164);
+    setField('phoneDisplay', c.phoneDisplay);
+    setField('cityRegion', c.cityRegion);
+    setField('email', c.email);
+    setField('address', c.address);
+    setField('businessHours', c.businessHours);
+    setField('yearsExperienceLabel', c.yearsExperienceLabel);
+    setField('googleRatingLabel', c.googleRatingLabel);
+    setField('googleReviewsUrl', c.googleReviewsUrl);
+    setField('aboutHistory', c.aboutHistory);
+
+    const shippingChk = card.elements.namedItem('acceptsNationalShipping') as HTMLInputElement | null;
+    if (shippingChk) shippingChk.checked = c.acceptsNationalShipping;
+
+    const previewBox = card.querySelector<HTMLElement>('#adm-logo-preview-box');
+    const logoUrlInput = card.querySelector<HTMLInputElement>('#adm-logo-url');
+    const logoFileInput = card.querySelector<HTMLInputElement>('#adm-logo-file');
+    const logoClearBtn = card.querySelector<HTMLButtonElement>('#adm-logo-clear');
+
+    function refreshLogoPreview(): void {
+      if (!previewBox) return;
+      previewBox.textContent = '';
+      const currentUrl = logoUrlInput?.value.trim() || '';
+      if (currentUrl) {
+        const img = document.createElement('img');
+        img.src = currentUrl;
+        img.alt = 'Logo Cromoforte';
+        previewBox.appendChild(img);
+      } else {
+        const span = document.createElement('span');
+        span.className = 'adm-meta';
+        span.textContent = 'Usando marca vetorial provisória Cromoforte';
+        previewBox.appendChild(span);
+      }
+    }
+
+    refreshLogoPreview();
+
+    logoUrlInput?.addEventListener('input', refreshLogoPreview);
+
+    logoClearBtn?.addEventListener('click', () => {
+      if (logoUrlInput) logoUrlInput.value = '';
+      if (logoFileInput) logoFileInput.value = '';
+      refreshLogoPreview();
+    });
+
+    logoFileInput?.addEventListener('change', async () => {
+      const file = logoFileInput.files?.[0];
+      if (!file) return;
+      try {
+        showToast('Enviando logo oficial...');
+        const uploadedUrl = await uploadPublicImage(file);
+        if (logoUrlInput) logoUrlInput.value = uploadedUrl;
+        refreshLogoPreview();
+        showToast('Logo enviada! Clique em "Salvar Configurações da Empresa" para aplicar.');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Erro no upload da logo.', true);
+      }
+    });
+
+    card.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(card);
+      try {
+        await apiJson('/api/admin/company-settings', 'PUT', {
+          logoUrl: String(fd.get('logoUrl') || '').trim(),
+          whatsappE164: String(fd.get('whatsappE164') || '').trim(),
+          phoneDisplay: String(fd.get('phoneDisplay') || '').trim(),
+          cityRegion: String(fd.get('cityRegion') || '').trim(),
+          acceptsNationalShipping: fd.get('acceptsNationalShipping') === 'on',
+          email: String(fd.get('email') || '').trim(),
+          address: String(fd.get('address') || '').trim(),
+          businessHours: String(fd.get('businessHours') || '').trim(),
+          yearsExperienceLabel: String(fd.get('yearsExperienceLabel') || '').trim(),
+          googleRatingLabel: String(fd.get('googleRatingLabel') || '').trim(),
+          googleReviewsUrl: String(fd.get('googleReviewsUrl') || '').trim(),
+          aboutHistory: String(fd.get('aboutHistory') || '').trim(),
+        });
+        showToast('Configurações institucionais atualizadas no site!');
+        await loadOverview();
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Erro ao salvar configurações.', true);
+      }
+    });
+
+    root.appendChild(card);
+  }
+
   function renderCurrentTab(): void {
     if (!contentEl || !state) return;
     contentEl.textContent = '';
@@ -635,6 +988,8 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (activeTab === 'categories') renderCategoriesTab(contentEl, state);
     else if (activeTab === 'gallery') renderGalleryTab(contentEl, state);
     else if (activeTab === 'before-after') renderBeforeAfterTab(contentEl, state);
+    else if (activeTab === 'testimonials') renderTestimonialsTab(contentEl, state);
+    else if (activeTab === 'settings') renderSettingsTab(contentEl, state);
 
     refreshIcons();
   }

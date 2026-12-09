@@ -5,6 +5,7 @@ import fastifyMultipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { ENV } from '../config/env.js';
+import { SITE_CONFIG } from '../config/site.js';
 import { runSeed } from '../db/seed.js';
 import { MAX_QUOTE_FILES, MAX_UPLOAD_FILE_BYTES } from '../shared/constants.js';
 import { registerAdminApiRoutes } from './routes/admin.api.js';
@@ -49,6 +50,33 @@ export async function buildApp(): Promise<FastifyInstance> {
     },
   });
 
+  // SEO: robots.txt e sitemap.xml dinamicos
+  app.get('/robots.txt', async (_req, reply) => {
+    const robots = [
+      'User-agent: *',
+      'Allow: /',
+      'Disallow: /admin',
+      'Disallow: /api/',
+      `Sitemap: ${SITE_CONFIG.siteUrl.replace(/\/+$/, '')}/sitemap.xml`,
+    ].join('\n');
+    reply.header('Content-Type', 'text/plain; charset=utf-8');
+    return reply.status(200).send(robots);
+  });
+
+  app.get('/sitemap.xml', async (_req, reply) => {
+    const base = SITE_CONFIG.siteUrl.replace(/\/+$/, '');
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${base}/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>`;
+    reply.header('Content-Type', 'application/xml; charset=utf-8');
+    return reply.status(200).send(xml);
+  });
+
   await registerPublicApiRoutes(app);
   await registerAdminApiRoutes(app);
   await registerPageRoutes(app);
@@ -76,7 +104,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     return reply
       .status(404)
       .header('Content-Type', 'text/html; charset=utf-8')
-      .send('<!DOCTYPE html><html lang="pt-BR"><body style="background:#0b1121;color:#f8fafc;font-family:sans-serif;padding:3rem;text-align:center"><h1>404 — Página não encontrada</h1><p><a href="/" style="color:#0ea5e9">Voltar para CROMOFORTE</a></p></body></html>');
+      .send(
+        '<!DOCTYPE html><html lang="pt-BR"><body style="background:#08090c;color:#f8fafc;font-family:sans-serif;padding:3rem;text-align:center"><h1>404 — Página não encontrada</h1><p><a href="/" style="color:#22d3ee">Voltar para o site da Cromoforte</a></p></body></html>'
+      );
   });
 
   return app;

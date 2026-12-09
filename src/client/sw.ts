@@ -2,8 +2,7 @@
 
 declare const self: ServiceWorkerGlobalScope;
 
-const STATIC_CACHE = 'cromoforte-static-v2';
-const PAGES_CACHE = 'cromoforte-pages-v2';
+const STATIC_CACHE = 'cromoforte-static-v3';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE_URLS = [
@@ -27,11 +26,7 @@ self.addEventListener('activate', (event: ExtendableEvent) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(
-          keys
-            .filter((k) => k !== STATIC_CACHE && k !== PAGES_CACHE)
-            .map((k) => caches.delete(k))
-        )
+        Promise.all(keys.filter((k) => k !== STATIC_CACHE).map((k) => caches.delete(k)))
       )
       .then(() => self.clients.claim())
   );
@@ -54,41 +49,16 @@ function isStaticAsset(url: URL): boolean {
   );
 }
 
-async function networkFirstWithTimeout(request: Request, timeoutMs = 3500): Promise<Response> {
-  const cache = await caches.open(PAGES_CACHE);
-
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const fresh = await fetch(request, { signal: controller.signal });
-    clearTimeout(timer);
-
-    if (fresh.ok && fresh.status === 200) {
-      void cache.put(request, fresh.clone());
-    }
-    return fresh;
-  } catch {
-    const offlineFallback = await caches.match(OFFLINE_URL);
-    if (offlineFallback) return offlineFallback;
-    const cachedPage = await cache.match(request);
-    if (cachedPage) return cachedPage;
-    return new Response('Você está offline.', {
-      status: 503,
-      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-    });
-  }
-}
-
 self.addEventListener('fetch', (event: FetchEvent) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // 1. Network-Only absoluto para /api/*, /admin/* e rastreio de pedidos
+  // 1. Network-Only absoluto para /api/*, /admin/* e rastreio de pedidos (nunca exibe status velho)
   if (isStrictlyNetworkOnly(url, request.method)) {
     return;
   }
 
-  // 2. Cache-First para bundles hash, icones e fontes estaticas
+  // 2. Cache-First apenas para bundles com hash imutavel, icones e fontes
   if (isStaticAsset(url)) {
     event.respondWith(
       caches.match(request).then((cached) => {
@@ -105,9 +75,18 @@ self.addEventListener('fetch', (event: FetchEvent) => {
     return;
   }
 
-  // 3. Network-First com fallback offline amigavel nas paginas publicas
+  // 3. Navegacao publica sempre busca rede fresca; se offline, exibe aviso amigavel com telefone
   if (request.mode === 'navigate' && url.origin === self.location.origin) {
-    event.respondWith(networkFirstWithTimeout(request));
+    event.respondWith(
+      fetch(request).catch(async () => {
+        const offlineFallback = await caches.match(OFFLINE_URL);
+        if (offlineFallback) return offlineFallback;
+        return new Response('Sem conexão com a internet.', {
+          status: 503,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        });
+      })
+    );
   }
 });
 

@@ -7,7 +7,7 @@ if (fs.existsSync(envPath) && typeof process.loadEnvFile === 'function') {
   try {
     process.loadEnvFile(envPath);
   } catch {
-    // Variaveis ja injetadas pelo sistema operacional/container
+    // Variaveis ja injetadas pelo ambiente de execucao
   }
 }
 
@@ -18,16 +18,20 @@ const rawEnvSchema = z.object({
   HOST: z.string().trim().min(1).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   SITE_URL: z.string().trim().url().default('http://localhost:3000'),
-  SESSION_SECRET: z.string().trim().min(32).default('dev-only-cromoforte-local-secret-change-in-prod-2026'),
+  SESSION_SECRET: z
+    .string()
+    .trim()
+    .min(32)
+    .default('dev-only-cromoforte-local-secret-change-in-prod-2026'),
   ADMIN_SEED_NAME: z.string().trim().default('Administrador Cromoforte'),
   ADMIN_SEED_EMAIL: z.string().trim().default(''),
   ADMIN_SEED_PASSWORD: z.string().default(''),
   DATABASE_URL: z.string().trim().min(1).default('file:./storage/db/cromoforte.db'),
   DATABASE_AUTH_TOKEN: z.string().trim().default(''),
   PUBLIC_LOGO_IMAGE_PATH: z.string().trim().default(''),
-  PUBLIC_3D_MODEL_GLB_PATH: z.string().trim().default(''),
-  COMPANY_WHATSAPP_E164: z.string().trim().default(''),
-  COMPANY_PHONE_DISPLAY: z.string().trim().default(''),
+  COMPANY_WHATSAPP_E164: z.string().trim().default('5571991022674'),
+  COMPANY_PHONE_DISPLAY: z.string().trim().default('(71) 9 9102-2674'),
+  COMPANY_CITY_REGION: z.string().trim().default('Salvador - BA'),
   COMPANY_EMAIL: z.string().trim().default(''),
   COMPANY_ADDRESS: z.string().trim().default(''),
   COMPANY_BUSINESS_HOURS: z.string().trim().default(''),
@@ -41,7 +45,7 @@ const rawEnvSchema = z.object({
     .transform((v) => v === 'true' || v === '1'),
   SMTP_USER: z.string().trim().default(''),
   SMTP_PASS: z.string().default(''),
-  MAIL_FROM_NAME: z.string().trim().default('CROMOFORTE Orçamentos'),
+  MAIL_FROM_NAME: z.string().trim().default('Cromoforte Orçamentos'),
   MAIL_FROM_ADDRESS: z.string().trim().default(''),
   MAIL_TO_ADDRESS: z.string().trim().default(''),
 });
@@ -52,7 +56,7 @@ if (!parsed.success) {
   const formatted = parsed.error.issues
     .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
     .join('; ');
-  throw new Error(`[CROMOFORTE ENV] Falha na validação de variáveis de ambiente: ${formatted}`);
+  throw new Error(`[Cromoforte ENV] Falha na validação de variáveis de ambiente: ${formatted}`);
 }
 
 const isVercel = Boolean(process.env.VERCEL);
@@ -64,23 +68,29 @@ if (
 ) {
   if (isVercel) {
     console.warn(
-      '[CROMOFORTE ENV] Aviso: configure SESSION_SECRET (min 32 chars) nas Environment Variables da Vercel.'
+      '[Cromoforte ENV] Aviso: configure SESSION_SECRET (min 32 chars) nas Environment Variables da Vercel.'
     );
   } else {
     throw new Error(
-      '[CROMOFORTE ENV] SESSION_SECRET inseguro em produção. Configure uma chave aleatória real com pelo menos 32 caracteres.'
+      '[Cromoforte ENV] SESSION_SECRET inseguro em produção. Configure uma chave aleatória real com pelo menos 32 caracteres.'
     );
   }
 }
 
 const resolvedDatabaseUrl =
-  isVercel &&
-  parsed.data.DATABASE_URL === 'file:./storage/db/cromoforte.db'
+  isVercel && parsed.data.DATABASE_URL === 'file:./storage/db/cromoforte.db'
     ? 'file:/tmp/cromoforte.db'
     : parsed.data.DATABASE_URL;
 
+const isEphemeralDb = isVercel && resolvedDatabaseUrl.startsWith('file:/tmp/');
+
 export const ENV = Object.freeze({
   ...parsed.data,
+  COMPANY_WHATSAPP_E164: parsed.data.COMPANY_WHATSAPP_E164 || '5571991022674',
+  COMPANY_PHONE_DISPLAY: parsed.data.COMPANY_PHONE_DISPLAY || '(71) 9 9102-2674',
+  COMPANY_CITY_REGION: parsed.data.COMPANY_CITY_REGION || 'Salvador - BA',
   DATABASE_URL: resolvedDatabaseUrl,
+  IS_VERCEL: isVercel,
+  IS_EPHEMERAL_DB: isEphemeralDb,
 });
 export type ValidatedEnv = typeof ENV;

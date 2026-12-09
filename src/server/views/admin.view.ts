@@ -1,8 +1,12 @@
 import type { AuthenticatedAdmin } from '../middleware/auth.js';
 import { renderViteAssetTags } from './assets.js';
-import { FAVICON_DATA_URI, escapeHtml, renderLogo } from './logo.js';
+import { escapeHtml, renderLogo } from './logo.js';
 
-export function renderAdminPage(csrfToken: string, admin: AuthenticatedAdmin | null): string {
+export function renderAdminPage(
+  csrfToken: string,
+  admin: AuthenticatedAdmin | null,
+  logoUrl = ''
+): string {
   const { stylesHtml, scriptsHtml } = renderViteAssetTags('src/client/admin.ts');
 
   return `<!DOCTYPE html>
@@ -11,8 +15,8 @@ export function renderAdminPage(csrfToken: string, admin: AuthenticatedAdmin | n
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>Painel Administrativo | CROMOFORTE</title>
-  <link rel="icon" type="image/svg+xml" href="${FAVICON_DATA_URI}">
+  <title>Painel Administrativo | Cromoforte</title>
+  <link rel="icon" type="image/jpeg" href="/images/logo-cromoforte.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -27,11 +31,11 @@ export function renderAdminPage(csrfToken: string, admin: AuthenticatedAdmin | n
   <header class="adm-topbar">
     <div class="adm-topbar-inner">
       <div class="adm-brand">
-        <a href="/" aria-label="Voltar ao site público CROMOFORTE">${renderLogo('admin')}</a>
+        <a href="/" aria-label="Voltar ao site público da Cromoforte">${renderLogo('admin', logoUrl)}</a>
         <span class="adm-badge">Painel Administrativo</span>
       </div>
       <div class="adm-user-bar">
-        <a href="/" class="adm-btn adm-btn--ghost">Ver Vitrine</a>
+        <a href="/" class="adm-btn adm-btn--ghost">Ver Site Público</a>
         <button type="button" id="adm-logout-btn" class="adm-btn adm-btn--danger" ${admin ? '' : 'hidden'}>
           <i data-lucide="log-out" aria-hidden="true"></i>
           <span>Sair</span>
@@ -46,8 +50,8 @@ export function renderAdminPage(csrfToken: string, admin: AuthenticatedAdmin | n
       <div class="adm-card adm-login-card">
         <div class="adm-login-header">
           <i data-lucide="lock" aria-hidden="true"></i>
-          <h1>Acesso Restrito CROMOFORTE</h1>
-          <p>Autentique-se para gerenciar pedidos, orçamentos e catálogo técnico.</p>
+          <h1>Acesso Restrito Cromoforte</h1>
+          <p>Autentique-se para gerenciar pedidos, orçamentos, portfólio e dados da empresa.</p>
         </div>
 
         <form id="adm-login-form" novalidate>
@@ -72,6 +76,10 @@ export function renderAdminPage(csrfToken: string, admin: AuthenticatedAdmin | n
 
     <!-- CONSOLE ADMINISTRATIVO -->
     <section id="adm-app-view" class="adm-console" ${admin ? '' : 'hidden'}>
+      <div id="adm-ephemeral-warning" class="adm-alert adm-alert--warning" hidden role="alert">
+        <strong>Atenção (Banco Temporário na Vercel):</strong> Esta instância está usando SQLite local em <code>/tmp</code>. Para persistir pedidos e fotos permanentemente na Vercel, configure <code>DATABASE_URL</code> (Turso LibSQL) e <code>DATABASE_AUTH_TOKEN</code> nas Environment Variables do projeto.
+      </div>
+
       <div class="adm-kpis" id="adm-kpis">
         <div class="adm-kpi-card">
           <span class="adm-kpi-label">Orçamentos Pendentes</span>
@@ -93,11 +101,13 @@ export function renderAdminPage(csrfToken: string, admin: AuthenticatedAdmin | n
 
       <nav class="adm-tabs" role="tablist" aria-label="Módulos administrativos">
         <button type="button" class="adm-tab is-active" data-adm-tab="orders">Pedidos &amp; Etapas</button>
-        <button type="button" class="adm-tab" data-adm-tab="quotes">Solicitações de Orçamento</button>
-        <button type="button" class="adm-tab" data-adm-tab="services">Serviços</button>
-        <button type="button" class="adm-tab" data-adm-tab="categories">Categorias</button>
+        <button type="button" class="adm-tab" data-adm-tab="quotes">Orçamentos &amp; Fotos</button>
         <button type="button" class="adm-tab" data-adm-tab="gallery">Galeria</button>
         <button type="button" class="adm-tab" data-adm-tab="before-after">Antes e Depois</button>
+        <button type="button" class="adm-tab" data-adm-tab="services">Serviços</button>
+        <button type="button" class="adm-tab" data-adm-tab="categories">Categorias</button>
+        <button type="button" class="adm-tab" data-adm-tab="testimonials">Depoimentos</button>
+        <button type="button" class="adm-tab" data-adm-tab="settings">Empresa &amp; Logo</button>
       </nav>
 
       <div id="adm-toast" class="adm-alert" hidden role="status" aria-live="polite"></div>
@@ -107,7 +117,7 @@ export function renderAdminPage(csrfToken: string, admin: AuthenticatedAdmin | n
   </main>
 
   <footer>
-    <p class="adm-footer-copy">© 2026 CROMOFORTE — Sistema Interno de Gestão Técnica.</p>
+    <p class="adm-footer-copy">© 2026 Cromoforte — Sistema Interno de Gestão Técnica (Salvador - BA).</p>
   </footer>
 
   ${scriptsHtml}

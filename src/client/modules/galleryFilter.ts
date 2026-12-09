@@ -1,3 +1,5 @@
+import { dispatchPrefillQuote } from './beforeAfter.js';
+
 function normalizeSearchText(value: string): string {
   return value
     .normalize('NFD')
@@ -25,6 +27,9 @@ export function initGalleryAndLightbox(): void {
   const lightboxClose = document.getElementById('lightbox-close') as HTMLButtonElement | null;
   const lightboxPrev = document.getElementById('lightbox-prev') as HTMLButtonElement | null;
   const lightboxNext = document.getElementById('lightbox-next') as HTMLButtonElement | null;
+  const lightboxQuoteBtn = document.getElementById('lightbox-quote-btn') as HTMLButtonElement | null;
+  const lightboxShareBtn = document.getElementById('lightbox-share-btn') as HTMLButtonElement | null;
+  const lightboxShareLabel = document.getElementById('lightbox-share-label');
 
   let activeCategory = 'all';
   let searchQuery = '';
@@ -40,7 +45,7 @@ export function initGalleryAndLightbox(): void {
     for (const card of allCards) {
       const catSlug = card.dataset.categorySlug || '';
       const haystack = normalizeSearchText(
-        `${card.dataset.title || ''} ${card.dataset.category || ''} ${card.dataset.description || ''}`
+        `${card.dataset.title || ''} ${card.dataset.category || ''} ${card.dataset.description || ''} ${card.dataset.serviceTitle || ''}`
       );
 
       const matchCat = activeCategory === 'all' || catSlug === activeCategory;
@@ -121,12 +126,13 @@ export function initGalleryAndLightbox(): void {
       if (fallbackSrc) lightboxImg.src = fallbackSrc;
     };
     lightboxImg.src = imgSrc;
-    lightboxImg.alt = card.dataset.title || 'Projeto CROMOFORTE';
+    lightboxImg.alt = card.dataset.title || 'Projeto Cromoforte';
 
     if (lightboxCategory) lightboxCategory.textContent = card.dataset.category || '';
     if (lightboxTitle) lightboxTitle.textContent = card.dataset.title || '';
     if (lightboxDesc) lightboxDesc.textContent = card.dataset.description || '';
     if (lightboxCounter) lightboxCounter.textContent = `${currentLightboxIdx + 1} / ${total}`;
+    if (lightboxShareLabel) lightboxShareLabel.textContent = 'Compartilhar';
   }
 
   function openLightboxForCard(card: HTMLButtonElement): void {
@@ -141,33 +147,78 @@ export function initGalleryAndLightbox(): void {
     lightboxClose?.focus();
   }
 
-  function closeLightbox(): void {
+  function closeLightbox(restoreFocus = true): void {
     if (!lightboxModal || !lightboxModal.classList.contains('is-open')) return;
     lightboxModal.classList.remove('is-open');
     lightboxModal.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('modal-open');
-    lastFocusedTrigger?.focus();
+    if (restoreFocus) {
+      lastFocusedTrigger?.focus();
+    }
   }
+
+  lightboxQuoteBtn?.addEventListener('click', () => {
+    const activeCard = visibleCards[currentLightboxIdx];
+    const title = activeCard?.dataset.title || '';
+    const serviceTitle = activeCard?.dataset.serviceTitle || '';
+    closeLightbox(false);
+    dispatchPrefillQuote({
+      partName: title ? `Peça semelhante a: ${title}` : '',
+      serviceTitle,
+    });
+  });
+
+  lightboxShareBtn?.addEventListener('click', async () => {
+    const activeCard = visibleCards[currentLightboxIdx];
+    const title = activeCard?.dataset.title || 'Projeto Cromoforte';
+    const shareUrl = `${window.location.origin}/#portfolio`;
+    const shareText = `Confira este trabalho de cromagem da Cromoforte: ${title}`;
+
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: `Cromoforte — ${title}`, text: shareText, url: shareUrl });
+        return;
+      } catch {
+        // Fallback para copiar link
+      }
+    }
+
+    try {
+      await navigator.clipboard?.writeText(`${shareText} — ${shareUrl}`);
+      if (lightboxShareLabel) {
+        lightboxShareLabel.textContent = 'Link copiado!';
+        window.setTimeout(() => {
+          lightboxShareLabel.textContent = 'Compartilhar';
+        }, 2200);
+      }
+    } catch {
+      window.open(
+        `https://wa.me/?text=${encodeURIComponent(`${shareText} ${shareUrl}`)}`,
+        '_blank',
+        'noopener,noreferrer'
+      );
+    }
+  });
 
   if (allCards.length > 0 && lightboxModal) {
     allCards.forEach((card) => {
       card.addEventListener('click', () => openLightboxForCard(card));
     });
 
-    lightboxClose?.addEventListener('click', closeLightbox);
+    lightboxClose?.addEventListener('click', () => closeLightbox(true));
     lightboxPrev?.addEventListener('click', () => renderLightboxItem(currentLightboxIdx - 1));
     lightboxNext?.addEventListener('click', () => renderLightboxItem(currentLightboxIdx + 1));
 
     lightboxModal.addEventListener('click', (event: MouseEvent) => {
       if (event.target === lightboxModal) {
-        closeLightbox();
+        closeLightbox(true);
       }
     });
 
     document.addEventListener('keydown', (event: KeyboardEvent) => {
       if (!lightboxModal.classList.contains('is-open')) return;
       if (event.key === 'Escape') {
-        closeLightbox();
+        closeLightbox(true);
       } else if (event.key === 'ArrowRight') {
         renderLightboxItem(currentLightboxIdx + 1);
       } else if (event.key === 'ArrowLeft') {

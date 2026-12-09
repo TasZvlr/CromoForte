@@ -6,7 +6,6 @@ import { initNavigation } from './modules/navigation.js';
 import { initOrderTracker } from './modules/orderTracker.js';
 import { initQuoteSimulator } from './modules/quoteSimulator.js';
 import { initScrollReveal } from './modules/scrollReveal.js';
-import type { FinishPresetKey, Viewer3dController } from './modules/viewer3d.lazy.js';
 
 function initImageFallbacks(): void {
   const galleryButtons = document.querySelectorAll<HTMLButtonElement>('.gallery-card');
@@ -51,82 +50,6 @@ function initImageFallbacks(): void {
   }
 }
 
-function initLazyViewer3d(): void {
-  const root = document.getElementById('viewer3d-root');
-  const viewport = document.getElementById('viewer3d-viewport');
-  const overlay = document.getElementById('viewer3d-overlay');
-  const statusText = document.getElementById('viewer3d-status-text');
-  const activateBtn = document.getElementById('viewer3d-activate') as HTMLButtonElement | null;
-  const resetBtn = document.getElementById('viewer3d-reset') as HTMLButtonElement | null;
-  const finishBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-finish]'));
-
-  if (!root || !viewport) return;
-  const viewportEl = viewport;
-  const glbPath = root.dataset.modelGlb || '';
-
-  let controller: Viewer3dController | null = null;
-  let isLoading = false;
-
-  async function loadAndMount(): Promise<void> {
-    if (controller || isLoading) return;
-    isLoading = true;
-    if (statusText) statusText.textContent = 'Inicializando motor 3D CROMOFORTE...';
-    if (activateBtn) activateBtn.disabled = true;
-
-    try {
-      const mod = await import('./modules/viewer3d.lazy.js');
-      controller = await mod.mountViewer3d(viewportEl, glbPath);
-      overlay?.classList.add('is-hidden');
-    } catch {
-      if (statusText) {
-        statusText.textContent =
-          'Aceleração WebGL indisponível neste dispositivo. Consulte nossa galeria de alta definição acima.';
-      }
-      if (activateBtn) activateBtn.hidden = true;
-    } finally {
-      isLoading = false;
-    }
-  }
-
-  activateBtn?.addEventListener('click', () => {
-    void loadAndMount();
-  });
-
-  finishBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const preset = (btn.dataset.finish || 'mirror_chrome') as FinishPresetKey;
-      finishBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
-      if (!controller) {
-        void loadAndMount().then(() => controller?.setFinish(preset));
-      } else {
-        controller.setFinish(preset);
-      }
-    });
-  });
-
-  resetBtn?.addEventListener('click', () => {
-    controller?.resetCamera();
-  });
-
-  // Em desktop sem economia de dados, pre-carrega sob demanda apenas ao aproximar o scroll
-  const isTouchPrimary = window.matchMedia('(pointer: coarse)').matches;
-  const navConn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-  const saveData = Boolean(navConn?.saveData);
-
-  if (!isTouchPrimary && !saveData && 'IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(
-      (entries, obs) => {
-        if (entries[0]?.isIntersecting) {
-          obs.disconnect();
-          void loadAndMount();
-        }
-      },
-      { rootMargin: '180px 0px' }
-    );
-    observer.observe(root);
-  }
-}
-
 function registerServiceWorker(): void {
   if (!('serviceWorker' in navigator)) return;
   window.addEventListener('load', () => {
@@ -143,7 +66,6 @@ document.addEventListener('DOMContentLoaded', () => {
   initScrollReveal();
   initBeforeAfterComparator();
   initGalleryAndLightbox();
-  initLazyViewer3d();
   initQuoteSimulator();
   initOrderTracker();
   registerServiceWorker();

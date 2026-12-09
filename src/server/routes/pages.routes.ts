@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { loadPublicCompanyProfile } from '../../config/site.js';
 import { getAuthenticatedAdmin } from '../middleware/auth.js';
 import { getOrIssueCsrfCookie } from '../middleware/csrf.js';
 import { renderAdminPage } from '../views/admin.view.js';
@@ -21,8 +22,11 @@ export async function registerPageRoutes(app: FastifyInstance): Promise<void> {
 
   app.get('/admin', async (req, reply) => {
     const csrfToken = getOrIssueCsrfCookie(req, reply);
-    const admin = await getAuthenticatedAdmin(req);
-    const html = renderAdminPage(csrfToken, admin);
+    const [admin, company] = await Promise.all([
+      getAuthenticatedAdmin(req),
+      loadPublicCompanyProfile(),
+    ]);
+    const html = renderAdminPage(csrfToken, admin, company.logoUrl);
 
     reply.header('Content-Type', 'text/html; charset=utf-8');
     reply.header('Cache-Control', 'no-store, no-cache, must-revalidate');

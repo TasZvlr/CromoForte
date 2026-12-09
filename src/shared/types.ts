@@ -2,11 +2,13 @@ import type { z } from 'zod';
 import type {
   adminBeforeAfterSchema,
   adminCategorySchema,
+  adminCompanySettingsSchema,
   adminGalleryItemSchema,
   adminLoginSchema,
   adminOrderStageUpdateSchema,
   adminQuoteStatusUpdateSchema,
   adminServiceSchema,
+  adminTestimonialSchema,
   orderTrackQuerySchema,
   quoteSimulatorSchema,
 } from './schemas.js';
@@ -18,8 +20,31 @@ export type AdminServiceInput = z.infer<typeof adminServiceSchema>;
 export type AdminCategoryInput = z.infer<typeof adminCategorySchema>;
 export type AdminGalleryItemInput = z.infer<typeof adminGalleryItemSchema>;
 export type AdminBeforeAfterInput = z.infer<typeof adminBeforeAfterSchema>;
+export type AdminTestimonialInput = z.infer<typeof adminTestimonialSchema>;
+export type AdminCompanySettingsInput = z.infer<typeof adminCompanySettingsSchema>;
 export type AdminOrderStageUpdateInput = z.infer<typeof adminOrderStageUpdateSchema>;
 export type AdminQuoteStatusUpdateInput = z.infer<typeof adminQuoteStatusUpdateSchema>;
+
+export interface PublicCompanyProfileDto {
+  readonly whatsappE164: string;
+  readonly isWhatsappConfigured: boolean;
+  readonly phoneDisplay: string;
+  readonly isPhoneConfigured: boolean;
+  readonly cityRegion: string;
+  readonly acceptsNationalShipping: boolean;
+  readonly email: string;
+  readonly isEmailConfigured: boolean;
+  readonly address: string;
+  readonly isAddressConfigured: boolean;
+  readonly businessHours: string;
+  readonly isBusinessHoursConfigured: boolean;
+  readonly aboutHistory: string;
+  readonly yearsExperienceLabel: string;
+  readonly googleReviewsUrl: string;
+  readonly googleRatingLabel: string;
+  readonly logoUrl: string;
+  readonly defaultWhatsappMessage: string;
+}
 
 export interface PublicServiceDto {
   readonly id: number;
@@ -44,6 +69,7 @@ export interface PublicGalleryItemDto {
   readonly categorySlug: string;
   readonly categoryName: string;
   readonly serviceId: number | null;
+  readonly serviceTitle: string | null;
   readonly title: string;
   readonly description: string;
   readonly imagePath: string;
@@ -58,6 +84,17 @@ export interface PublicBeforeAfterDto {
   readonly description: string;
   readonly beforeImagePath: string | null;
   readonly afterImagePath: string | null;
+  readonly sortOrder: number;
+}
+
+export interface PublicTestimonialDto {
+  readonly id: number;
+  readonly customerName: string;
+  readonly customerRoleOrCity: string;
+  readonly partOrVehicle: string;
+  readonly serviceTitle: string;
+  readonly rating: number;
+  readonly quoteText: string;
   readonly sortOrder: number;
 }
 
@@ -99,4 +136,5 @@ export interface AdminDashboardKpisDto {
   readonly activeOrders: number;
   readonly completedOrders: number;
   readonly totalGalleryProjects: number;
+  readonly isEphemeralDb: boolean;
 }

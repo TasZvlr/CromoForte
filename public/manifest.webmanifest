@@ -1,14 +1,14 @@
 {
-  "name": "CROMOFORTE — Cromagem Automotiva e Industrial",
+  "name": "Cromoforte — Cromagem Automotiva e Industrial",
   "short_name": "Cromoforte",
-  "description": "Cromagem decorativa, cromagem industrial, cromagem dura, recuperação de peças, simulador de orçamento e rastreio de pedidos.",
+  "description": "Cromagem decorativa automotiva, cromo duro industrial, recuperação de peças, simulador de orçamento e rastreamento em Salvador - BA.",
   "lang": "pt-BR",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#0b1121",
-  "theme_color": "#0f172a",
+  "background_color": "#08090c",
+  "theme_color": "#0e1015",
   "icons": [
     {
       "src": "/icons/icon-192.png",

@@ -1,5 +1,6 @@
 import { asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
+import { loadPublicCompanyProfile } from '../../config/site.js';
 import { db } from '../../db/index.js';
 import {
   beforeAfterItems,
@@ -10,6 +11,7 @@ import {
   quoteAttachments,
   quoteRequests,
   services,
+  testimonials,
 } from '../../db/schema.js';
 import {
   MAX_QUOTE_FILES,
@@ -22,14 +24,16 @@ import type {
   OrderTrackResponseDto,
   PublicBeforeAfterDto,
   PublicCategoryDto,
+  PublicCompanyProfileDto,
   PublicGalleryItemDto,
   PublicServiceDto,
+  PublicTestimonialDto,
   QuoteSubmissionResponseDto,
 } from '../../shared/types.js';
 import { getOrIssueCsrfCookie, verifyRequestCsrf } from '../middleware/csrf.js';
 import { checkRateLimit, extractClientIp, hashClientIp } from '../middleware/rateLimit.js';
 import { sendQuoteNotificationEmail } from '../services/mail.service.js';
-import { saveValidatedImage } from '../services/storage.service.js';
+import { readPublicMediaBlob, saveValidatedImage } from '../services/storage.service.js';
 import {
   generateUniqueTrackingCode,
   verifyAndLoadPublicOrder,
@@ -37,12 +41,15 @@ import {
 import { buildWhatsappQuoteLink } from '../services/whatsapp.service.js';
 
 export async function loadPublicCatalog(): Promise<{
+  company: PublicCompanyProfileDto;
   services: PublicServiceDto[];
   categories: PublicCategoryDto[];
   galleryItems: PublicGalleryItemDto[];
   beforeAfterItems: PublicBeforeAfterDto[];
+  testimonials: PublicTestimonialDto[];
 }> {
-  const [srvRows, catRows, galRows, baRows] = await Promise.all([
+  const [company, srvRows, catRows, galRows, baRows, testRows] = await Promise.all([
+    loadPublicCompanyProfile(),
     db
       .select()
       .from(services)
@@ -60,6 +67,7 @@ export async function loadPublicCatalog(): Promise<{
         categorySlug: categories.slug,
         categoryName: categories.name,
         serviceId: galleryItems.serviceId,
+        serviceTitle: services.title,
         title: galleryItems.title,
         description: galleryItems.description,
         imagePath: galleryItems.imagePath,
@@ -68,6 +76,7 @@ export async function loadPublicCatalog(): Promise<{
       })
       .from(galleryItems)
       .innerJoin(categories, eq(galleryItems.categoryId, categories.id))
+      .leftJoin(services, eq(galleryItems.serviceId, services.id))
       .where(eq(galleryItems.isActive, true))
       .orderBy(asc(galleryItems.sortOrder), asc(galleryItems.id)),
     db
@@ -75,13 +84,29 @@ export async function loadPublicCatalog(): Promise<{
       .from(beforeAfterItems)
       .where(eq(beforeAfterItems.isActive, true))
       .orderBy(asc(beforeAfterItems.sortOrder), asc(beforeAfterItems.id)),
+    db
+      .select({
+        id: testimonials.id,
+        customerName: testimonials.customerName,
+        customerRoleOrCity: testimonials.customerRoleOrCity,
+        partOrVehicle: testimonials.partOrVehicle,
+        serviceTitle: testimonials.serviceTitle,
+        rating: testimonials.rating,
+        quoteText: testimonials.quoteText,
+        sortOrder: testimonials.sortOrder,
+      })
+      .from(testimonials)
+      .where(eq(testimonials.isActive, true))
+      .orderBy(asc(testimonials.sortOrder), asc(testimonials.id)),
   ]);
 
   return {
+    company,
     services: srvRows,
     categories: catRows,
     galleryItems: galRows,
     beforeAfterItems: baRows,
+    testimonials: testRows,
   };
 }
 
@@ -99,6 +124,20 @@ export async function registerPublicApiRoutes(app: FastifyInstance): Promise<voi
       reply.header('Pragma', 'no-cache');
     }
     return payload;
+  });
+
+  // Streaming publico de imagens salvas no LibSQL/Turso (sobrevive a Vercel Serverless)
+  app.get<{ Params: { filename: string } }>('/media/:filename', async (req, reply) => {
+    const media = await readPublicMediaBlob(req.params.filename);
+    if (!media) {
+      return reply.status(404).send('Imagem não encontrada.');
+    }
+    reply.header('Content-Type', media.mimeType);
+    reply.header('Content-Length', media.bytes.length);
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('Content-Security-Policy', "default-src 'none'");
+    reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+    return reply.status(200).send(media.bytes);
   });
 
   app.get('/api/csrf', async (req, reply) => {
@@ -130,7 +169,7 @@ export async function registerPublicApiRoutes(app: FastifyInstance): Promise<voi
           limits: {
             fileSize: MAX_UPLOAD_FILE_BYTES,
             files: MAX_QUOTE_FILES,
-            fields: 20,
+            fields: 28,
           },
         });
 
@@ -161,7 +200,7 @@ export async function registerPublicApiRoutes(app: FastifyInstance): Promise<voi
       return reply.status(isSizeErr ? 413 : 400).send({
         success: false,
         message: isSizeErr
-          ? 'Cada foto deve ter no máximo 5 MB (limite de até 3 fotos).'
+          ? 'Cada foto deve ter no máximo 4 MB (limite de até 3 fotos).'
           : 'Não foi possível processar os arquivos enviados.',
       } satisfies QuoteSubmissionResponseDto);
     }
@@ -207,11 +246,15 @@ export async function registerPublicApiRoutes(app: FastifyInstance): Promise<voi
       } satisfies QuoteSubmissionResponseDto);
     }
 
-    // Valida e salva fotos privadas por magic bytes
+    // Valida e salva fotos privadas por magic bytes no banco + cache
     const savedAttachments = [];
     try {
       for (const fileItem of pendingFiles) {
-        const saved = await saveValidatedImage(fileItem.buffer, fileItem.filename, 'private_quote');
+        const saved = await saveValidatedImage(
+          fileItem.buffer,
+          fileItem.filename,
+          'private_quote'
+        );
         savedAttachments.push(saved);
       }
     } catch (err) {
@@ -233,11 +276,15 @@ export async function registerPublicApiRoutes(app: FastifyInstance): Promise<voi
       .insert(quoteRequests)
       .values({
         trackingCode,
+        customerSegment: data.customerSegment,
         customerName: data.customerName,
         customerEmail: data.customerEmail,
         customerPhoneDigits: data.customerPhone,
+        cityState: data.cityState,
+        companyDocument: data.companyDocument,
         vehicleType: data.vehicleType,
         partName: data.partName,
+        substrateMaterial: data.substrateMaterial,
         serviceId: matchedService?.id ?? null,
         serviceTitleSnapshot: data.serviceTitle,
         partCondition: data.partCondition,
@@ -271,7 +318,7 @@ export async function registerPublicApiRoutes(app: FastifyInstance): Promise<voi
 
     const stage1Label = getOrderStageLabel(1);
     const initialPublicNote =
-      'Solicitação técnica registrada. Nossa equipe iniciará a avaliação da peça.';
+      'Solicitação técnica registrada na Cromoforte. Nossa equipe iniciará a avaliação da peça.';
 
     const [insertedOrder] = await db
       .insert(orders)
@@ -312,7 +359,7 @@ export async function registerPublicApiRoutes(app: FastifyInstance): Promise<voi
       partName: data.partName,
       serviceTitle: data.serviceTitle,
       partCondition: data.partCondition,
-      notes: data.notes,
+      notes: `[${data.customerSegment} | ${data.cityState} | Material: ${data.substrateMaterial}] ${data.notes}`,
       attachmentCount: savedAttachments.length,
     });
 
@@ -323,20 +370,25 @@ export async function registerPublicApiRoutes(app: FastifyInstance): Promise<voi
         .where(eq(quoteRequests.id, quoteId));
     }
 
-    const wa = buildWhatsappQuoteLink({
+    const wa = await buildWhatsappQuoteLink({
       trackingCode,
+      customerSegment: data.customerSegment,
       customerName: data.customerName,
+      cityState: data.cityState,
+      companyDocument: data.companyDocument,
       partName: data.partName,
+      substrateMaterial: data.substrateMaterial,
       vehicleType: data.vehicleType,
       serviceTitle: data.serviceTitle,
       partCondition: data.partCondition,
+      notes: data.notes,
       attachmentCount: savedAttachments.length,
     });
 
     const responseDto: QuoteSubmissionResponseDto = {
       success: true,
       message:
-        'Solicitação técnica registrada com sucesso! Guarde seu código único para acompanhar todas as etapas.',
+        'Solicitação registrada na Cromoforte! Guarde seu protocolo único e clique abaixo para abrir a conversa no WhatsApp.',
       trackingCode,
       whatsappUrl: wa.whatsappUrl,
       isWhatsappConfigured: wa.isConfigured,

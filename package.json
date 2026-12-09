@@ -1,7 +1,7 @@
 {
   "name": "cromoforte",
   "version": "2.0.0",
-  "description": "Plataforma web comercial Full-Stack TypeScript da CROMOFORTE — Cromagem Automotiva e Industrial",
+  "description": "Plataforma web comercial Full-Stack TypeScript da Cromoforte — Cromagem Automotiva e Industrial em Salvador - BA",
   "type": "module",
   "scripts": {
     "db:migrate": "tsx src/db/migrate.ts",
@@ -21,7 +21,6 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/nodemailer": "^8.0.2",
-    "@types/three": "^0.187.0",
     "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.15",
     "typescript": "^5.8.0",
@@ -38,7 +37,6 @@
     "fastify": "^5.12.8",
     "lucide": "^1.89.0",
     "nodemailer": "^10.6.4",
-    "three": "^0.187.0",
     "zod": "^4.6.7"
   }
 }

@@ -1,25 +1,31 @@
 import { asc, count, desc, eq, lt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { ENV } from '../../config/env.js';
+import { loadPublicCompanyProfile } from '../../config/site.js';
 import { db } from '../../db/index.js';
 import {
   beforeAfterItems,
   categories,
+  companySettings,
   galleryItems,
   orderStageHistory,
   orders,
   quoteAttachments,
   quoteRequests,
   services,
+  testimonials,
 } from '../../db/schema.js';
 import { MAX_UPLOAD_FILE_BYTES, getOrderStageLabel } from '../../shared/constants.js';
 import {
   adminBeforeAfterSchema,
   adminCategorySchema,
+  adminCompanySettingsSchema,
   adminGalleryItemSchema,
   adminLoginSchema,
   adminOrderStageUpdateSchema,
   adminQuoteStatusUpdateSchema,
   adminServiceSchema,
+  adminTestimonialSchema,
 } from '../../shared/schemas.js';
 import type { AdminDashboardKpisDto } from '../../shared/types.js';
 import {
@@ -43,7 +49,9 @@ async function requireAdminAndCsrf(
 ): Promise<AuthenticatedAdmin | null> {
   const admin = await getAuthenticatedAdmin(req);
   if (!admin) {
-    await reply.status(401).send({ success: false, message: 'Autenticação administrativa necessária.' });
+    await reply
+      .status(401)
+      .send({ success: false, message: 'Autenticação administrativa necessária.' });
     return null;
   }
   if (requireCsrf && !verifyRequestCsrf(req)) {
@@ -124,10 +132,12 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
       [activeO],
       [completedO],
       [totalG],
+      companyProfile,
       srvList,
       catList,
       galList,
       baList,
+      testList,
       quoteList,
       attList,
       orderList,
@@ -137,6 +147,7 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
       db.select({ v: count() }).from(orders).where(lt(orders.currentStage, 6)),
       db.select({ v: count() }).from(orders).where(eq(orders.currentStage, 6)),
       db.select({ v: count() }).from(galleryItems),
+      loadPublicCompanyProfile(),
       db.select().from(services).orderBy(asc(services.sortOrder), asc(services.id)),
       db.select().from(categories).orderBy(asc(categories.sortOrder), asc(categories.id)),
       db.select().from(galleryItems).orderBy(asc(galleryItems.sortOrder), desc(galleryItems.id)),
@@ -144,6 +155,7 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
         .select()
         .from(beforeAfterItems)
         .orderBy(asc(beforeAfterItems.sortOrder), desc(beforeAfterItems.id)),
+      db.select().from(testimonials).orderBy(asc(testimonials.sortOrder), desc(testimonials.id)),
       db.select().from(quoteRequests).orderBy(desc(quoteRequests.id)),
       db.select().from(quoteAttachments).orderBy(asc(quoteAttachments.id)),
       db.select().from(orders).orderBy(desc(orders.updatedAt), desc(orders.id)),
@@ -155,6 +167,7 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
       activeOrders: activeO?.v ?? 0,
       completedOrders: completedO?.v ?? 0,
       totalGalleryProjects: totalG?.v ?? 0,
+      isEphemeralDb: ENV.IS_EPHEMERAL_DB,
     };
 
     const attachmentsByQuote = new Map<number, typeof attList>();
@@ -174,10 +187,12 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
     return reply.status(200).send({
       success: true,
       kpis,
+      company: companyProfile,
       services: srvList,
       categories: catList,
       galleryItems: galList,
       beforeAfterItems: baList,
+      testimonials: testList,
       quotes: quoteList.map((q) => ({
         ...q,
         attachments: (attachmentsByQuote.get(q.id) ?? []).map((a) => ({
@@ -195,13 +210,15 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
     });
   });
 
-  // Upload publico autenticado para Galeria / Antes-Depois
+  // Upload publico autenticado para Galeria / Antes-Depois / Logo Oficial (salvo no LibSQL/Turso)
   app.post('/api/admin/upload', async (req, reply) => {
     const admin = await requireAdminAndCsrf(req, reply, true);
     if (!admin) return;
 
     if (!req.isMultipart()) {
-      return reply.status(400).send({ success: false, message: 'Envie o arquivo via multipart/form-data.' });
+      return reply
+        .status(400)
+        .send({ success: false, message: 'Envie o arquivo via multipart/form-data.' });
     }
 
     try {
@@ -211,7 +228,9 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
       }
       const buffer = await filePart.toBuffer();
       if (filePart.file.truncated) {
-        return reply.status(413).send({ success: false, message: 'A imagem excede o limite de 5 MB.' });
+        return reply
+          .status(413)
+          .send({ success: false, message: 'A imagem excede o limite de 4 MB.' });
       }
 
       const saved = await saveValidatedImage(buffer, filePart.filename || 'midia', 'public_media');
@@ -260,6 +279,78 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
     reply.header('Content-Security-Policy', "default-src 'none'");
     reply.header('Cache-Control', 'private, no-store');
     return reply.status(200).send(bytes);
+  });
+
+  // Configuracoes Institucionais & Logo Oficial
+  app.put('/api/admin/company-settings', async (req, reply) => {
+    if (!(await requireAdminAndCsrf(req, reply, true))) return;
+    const parsed = adminCompanySettingsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(422).send({
+        success: false,
+        message: parsed.error.issues[0]?.message ?? 'Dados institucionais inválidos.',
+      });
+    }
+
+    const now = new Date().toISOString();
+    const values = {
+      id: 1,
+      ...parsed.data,
+      updatedAt: now,
+    };
+
+    const [existing] = await db
+      .select({ id: companySettings.id })
+      .from(companySettings)
+      .where(eq(companySettings.id, 1))
+      .limit(1);
+
+    if (existing) {
+      await db.update(companySettings).set(values).where(eq(companySettings.id, 1));
+    } else {
+      await db.insert(companySettings).values(values);
+    }
+
+    return reply.status(200).send({ success: true });
+  });
+
+  // CRUD Depoimentos Reais
+  app.post('/api/admin/testimonials', async (req, reply) => {
+    if (!(await requireAdminAndCsrf(req, reply, true))) return;
+    const parsed = adminTestimonialSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply
+        .status(422)
+        .send({ success: false, message: parsed.error.issues[0]?.message });
+    }
+    const now = new Date().toISOString();
+    const [created] = await db
+      .insert(testimonials)
+      .values({ ...parsed.data, createdAt: now, updatedAt: now })
+      .returning();
+    return reply.status(201).send({ success: true, item: created });
+  });
+
+  app.put<{ Params: { id: string } }>('/api/admin/testimonials/:id', async (req, reply) => {
+    if (!(await requireAdminAndCsrf(req, reply, true))) return;
+    const id = Number.parseInt(req.params.id, 10);
+    const parsed = adminTestimonialSchema.safeParse(req.body);
+    if (!Number.isFinite(id) || !parsed.success) {
+      return reply.status(422).send({ success: false, message: 'Dados inválidos.' });
+    }
+    const [updated] = await db
+      .update(testimonials)
+      .set({ ...parsed.data, updatedAt: new Date().toISOString() })
+      .where(eq(testimonials.id, id))
+      .returning();
+    return reply.status(200).send({ success: true, item: updated });
+  });
+
+  app.delete<{ Params: { id: string } }>('/api/admin/testimonials/:id', async (req, reply) => {
+    if (!(await requireAdminAndCsrf(req, reply, true))) return;
+    const id = Number.parseInt(req.params.id, 10);
+    await db.delete(testimonials).where(eq(testimonials.id, id));
+    return reply.status(200).send({ success: true });
   });
 
   // CRUD Servicos
@@ -345,7 +436,8 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
     } catch {
       return reply.status(409).send({
         success: false,
-        message: 'Não é possível excluir uma categoria que possui projetos vinculados na galeria.',
+        message:
+          'Não é possível excluir uma categoria que possui projetos vinculados na galeria.',
       });
     }
   });
@@ -449,7 +541,7 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
 
       if (linkedOrder && linkedOrder.currentStage === 1) {
         const label2 = getOrderStageLabel(2);
-        const note = 'Peça encaminhada para avaliação técnica da equipe CROMOFORTE.';
+        const note = 'Peça encaminhada para avaliação técnica da equipe Cromoforte.';
         await db
           .update(orders)
           .set({ currentStage: 2, publicNote: note, updatedAt: now })

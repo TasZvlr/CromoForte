@@ -1,9 +1,25 @@
 import { z } from 'zod';
-import { PART_CONDITIONS, QUOTE_STATUSES, VEHICLE_TYPES } from './constants.js';
+import {
+  CUSTOMER_SEGMENTS,
+  PART_CONDITIONS,
+  QUOTE_STATUSES,
+  SUBSTRATE_MATERIALS,
+  VEHICLE_TYPES,
+} from './constants.js';
+
+const segmentValues = CUSTOMER_SEGMENTS.map((s) => s.value) as [
+  (typeof CUSTOMER_SEGMENTS)[number]['value'],
+  ...(typeof CUSTOMER_SEGMENTS)[number]['value'][],
+];
 
 const vehicleValues = VEHICLE_TYPES.map((v) => v.value) as [
   (typeof VEHICLE_TYPES)[number]['value'],
   ...(typeof VEHICLE_TYPES)[number]['value'][],
+];
+
+const materialValues = SUBSTRATE_MATERIALS.map((m) => m.value) as [
+  (typeof SUBSTRATE_MATERIALS)[number]['value'],
+  ...(typeof SUBSTRATE_MATERIALS)[number]['value'][],
 ];
 
 const conditionValues = PART_CONDITIONS.map((c) => c.value) as [
@@ -14,10 +30,11 @@ const conditionValues = PART_CONDITIONS.map((c) => c.value) as [
 const noLineBreaks = (val: string): boolean => !/[\r\n\0]/.test(val);
 
 export const quoteSimulatorSchema = z.object({
+  customerSegment: z.enum(segmentValues).default('automotivo_particular'),
   customerName: z
     .string()
     .trim()
-    .min(3, 'Informe seu nome completo (mínimo 3 caracteres).')
+    .min(3, 'Informe seu nome ou responsável técnico (mínimo 3 caracteres).')
     .max(120, 'O nome não pode exceder 120 caracteres.')
     .refine(noLineBreaks, 'Caracteres inválidos no nome.'),
   customerEmail: z
@@ -31,8 +48,21 @@ export const quoteSimulatorSchema = z.object({
     .trim()
     .transform((v) => v.replace(/\D+/g, ''))
     .refine((digits) => digits.length >= 10 && digits.length <= 11, {
-      message: 'Informe um telefone válido com DDD (10 ou 11 dígitos).',
+      message: 'Informe um telefone/WhatsApp válido com DDD (10 ou 11 dígitos).',
     }),
+  cityState: z
+    .string()
+    .trim()
+    .min(2, 'Informe sua cidade e estado (ex.: Salvador - BA).')
+    .max(100, 'Cidade/UF excede 100 caracteres.')
+    .refine(noLineBreaks, 'Caracteres inválidos em Cidade/UF.'),
+  companyDocument: z
+    .string()
+    .trim()
+    .max(80, 'Empresa/CNPJ excede 80 caracteres.')
+    .refine(noLineBreaks, 'Caracteres inválidos no campo empresa.')
+    .optional()
+    .default(''),
   vehicleType: z.enum(vehicleValues, {
     message: 'Selecione o tipo de veículo ou aplicação.',
   }),
@@ -42,6 +72,11 @@ export const quoteSimulatorSchema = z.object({
     .min(2, 'Informe qual peça deseja cromar (mínimo 2 caracteres).')
     .max(140, 'Nome da peça excede 140 caracteres.')
     .refine(noLineBreaks, 'Caracteres inválidos na peça.'),
+  substrateMaterial: z
+    .enum(materialValues, {
+      message: 'Selecione o material aproximado da peça.',
+    })
+    .default('nao_sei'),
   serviceTitle: z
     .string()
     .trim()
@@ -54,7 +89,7 @@ export const quoteSimulatorSchema = z.object({
   notes: z
     .string()
     .trim()
-    .min(10, 'Descreva dimensões aproximadas, quantidade ou detalhes (mínimo 10 caracteres).')
+    .min(8, 'Descreva medidas aproximadas, quantidade ou detalhes da peça (mínimo 8 caracteres).')
     .max(3000, 'Observações excedem 3000 caracteres.'),
   websiteHp: z.string().optional().default(''),
 });
@@ -118,7 +153,7 @@ export const adminGalleryItemSchema = z.object({
   serviceId: z.coerce.number().int().positive().nullable().optional().default(null),
   title: z.string().trim().min(3).max(140).refine(noLineBreaks),
   description: z.string().trim().min(10).max(800),
-  imagePath: z.string().trim().min(1, 'Imagem obrigatória.').max(500),
+  imagePath: z.string().trim().min(1, 'Imagem obrigatória.').max(15000),
   altText: z.string().trim().min(3).max(180).refine(noLineBreaks),
   isActive: z.boolean().default(true),
   sortOrder: z.coerce.number().int().min(0).max(999).default(0),
@@ -128,10 +163,59 @@ export const adminBeforeAfterSchema = z.object({
   title: z.string().trim().min(3).max(140).refine(noLineBreaks),
   categoryLabel: z.string().trim().min(2).max(80).refine(noLineBreaks),
   description: z.string().trim().min(10).max(600),
-  beforeImagePath: z.string().trim().max(500).nullable().optional().default(null),
-  afterImagePath: z.string().trim().max(500).nullable().optional().default(null),
+  beforeImagePath: z.string().trim().max(15000).nullable().optional().default(null),
+  afterImagePath: z.string().trim().max(15000).nullable().optional().default(null),
   isActive: z.boolean().default(true),
   sortOrder: z.coerce.number().int().min(0).max(999).default(0),
+});
+
+export const adminTestimonialSchema = z.object({
+  customerName: z.string().trim().min(2, 'Informe o nome do cliente.').max(100).refine(noLineBreaks),
+  customerRoleOrCity: z.string().trim().max(100).refine(noLineBreaks).optional().default(''),
+  partOrVehicle: z
+    .string()
+    .trim()
+    .min(2, 'Informe a peça, veículo ou aplicação.')
+    .max(120)
+    .refine(noLineBreaks),
+  serviceTitle: z.string().trim().max(100).refine(noLineBreaks).optional().default(''),
+  rating: z.coerce.number().int().min(1).max(5).default(5),
+  quoteText: z.string().trim().min(12, 'Depoimento muito curto.').max(700),
+  isActive: z.boolean().default(true),
+  sortOrder: z.coerce.number().int().min(0).max(999).default(0),
+});
+
+export const adminCompanySettingsSchema = z.object({
+  whatsappE164: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/\D+/g, ''))
+    .refine((digits) => digits.length >= 12 && digits.length <= 15, {
+      message: 'Informe o WhatsApp com DDI e DDD apenas em números (ex.: 5571991022674).',
+    }),
+  phoneDisplay: z.string().trim().min(8, 'Informe o telefone para exibição.').max(40).refine(noLineBreaks),
+  cityRegion: z.string().trim().min(2, 'Informe a cidade/UF base.').max(80).refine(noLineBreaks),
+  acceptsNationalShipping: z.boolean().default(true),
+  email: z
+    .string()
+    .trim()
+    .max(160)
+    .refine((v) => v === '' || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v), 'E-mail corporativo inválido.')
+    .optional()
+    .default(''),
+  address: z.string().trim().max(240).refine(noLineBreaks).optional().default(''),
+  businessHours: z.string().trim().max(160).refine(noLineBreaks).optional().default(''),
+  aboutHistory: z.string().trim().max(1800).optional().default(''),
+  yearsExperienceLabel: z.string().trim().max(80).refine(noLineBreaks).optional().default(''),
+  googleReviewsUrl: z
+    .string()
+    .trim()
+    .max(400)
+    .refine((v) => v === '' || /^https?:\/\//i.test(v), 'Informe uma URL https:// válida do Google.')
+    .optional()
+    .default(''),
+  googleRatingLabel: z.string().trim().max(60).refine(noLineBreaks).optional().default(''),
+  logoUrl: z.string().trim().max(500).refine(noLineBreaks).optional().default(''),
 });
 
 export const adminOrderStageUpdateSchema = z.object({

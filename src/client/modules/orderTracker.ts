@@ -31,6 +31,7 @@ export function initOrderTracker(): void {
   const submitBtn = document.getElementById('btn-track-submit') as HTMLButtonElement | null;
   const feedbackEl = document.getElementById('tracker-feedback');
   const resultEl = document.getElementById('tracker-result');
+  const carePanel = document.getElementById('care-warranty-panel') as HTMLDetailsElement | null;
 
   codeInput?.addEventListener('input', () => {
     codeInput.value = formatTrackingInput(codeInput.value);
@@ -77,10 +78,14 @@ export function initOrderTracker(): void {
     leftDiv.append(codeBadge, partTitle, srvText);
 
     const rightDiv = document.createElement('div');
-    rightDiv.style.textAlign = 'right';
+    rightDiv.style.display = 'flex';
+    rightDiv.style.flexDirection = 'column';
+    rightDiv.style.alignItems = 'flex-end';
+    rightDiv.style.gap = '0.35rem';
+
     const currentLabel = document.createElement('span');
     currentLabel.className = 'hero-badge';
-    currentLabel.style.marginBottom = '0.3rem';
+    currentLabel.style.marginBottom = '0';
     currentLabel.textContent = `Etapa ${order.currentStage}/6 • ${order.currentStageLabel}`;
 
     const updatedSmall = document.createElement('p');
@@ -88,9 +93,32 @@ export function initOrderTracker(): void {
     updatedSmall.style.color = 'var(--text-gray)';
     updatedSmall.textContent = `Última atualização: ${formatDateTimePtBr(order.updatedAt)}`;
 
-    rightDiv.append(currentLabel, updatedSmall);
+    const printBtn = document.createElement('button');
+    printBtn.type = 'button';
+    printBtn.className = 'btn btn--secondary btn--sm';
+    printBtn.textContent = 'Imprimir Comprovante';
+    printBtn.addEventListener('click', () => {
+      if (carePanel) carePanel.open = true;
+      window.print();
+    });
+
+    rightDiv.append(currentLabel, updatedSmall, printBtn);
     summary.append(leftDiv, rightDiv);
     containerEl.appendChild(summary);
+
+    // Destaque automatico de conclusao e abertura do manual pos-cromagem nas etapas 5 e 6
+    if (order.currentStage >= 5) {
+      const readyNotice = document.createElement('div');
+      readyNotice.className = 'form-feedback is-visible form-feedback--success';
+      readyNotice.textContent =
+        order.currentStage === 6
+          ? 'Sua peça está pronta para retirada ou despacho! Confira abaixo o Manual de Cuidados Pós-Cromagem e Proteção contra Maresia.'
+          : 'Banho finalizado com sucesso! Confira abaixo as recomendações técnicas de conservação e garantia da Cromoforte.';
+      containerEl.appendChild(readyNotice);
+      if (carePanel) {
+        carePanel.open = true;
+      }
+    }
 
     const historyByStage = new Map<number, { createdAt: string; publicNote: string | null }>();
     for (const h of order.history) {

@@ -23,6 +23,38 @@ export const adminSessions = sqliteTable('admin_sessions', {
   createdAt: text('created_at').notNull(),
 });
 
+export const companySettings = sqliteTable('company_settings', {
+  id: integer('id').primaryKey(),
+  whatsappE164: text('whatsapp_e164').notNull().default('5571991022674'),
+  phoneDisplay: text('phone_display').notNull().default('(71) 9 9102-2674'),
+  cityRegion: text('city_region').notNull().default('Salvador - BA'),
+  acceptsNationalShipping: integer('accepts_national_shipping', { mode: 'boolean' })
+    .notNull()
+    .default(true),
+  email: text('email').notNull().default(''),
+  address: text('address').notNull().default(''),
+  businessHours: text('business_hours').notNull().default(''),
+  aboutHistory: text('about_history').notNull().default(''),
+  yearsExperienceLabel: text('years_experience_label').notNull().default(''),
+  googleReviewsUrl: text('google_reviews_url').notNull().default(''),
+  googleRatingLabel: text('google_rating_label').notNull().default(''),
+  logoUrl: text('logo_url').notNull().default(''),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const mediaBlobs = sqliteTable(
+  'media_blobs',
+  {
+    storedFilename: text('stored_filename').primaryKey(),
+    visibility: text('visibility').notNull(),
+    mimeType: text('mime_type').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    dataBase64: text('data_base64').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [index('idx_media_visibility').on(t.visibility)]
+);
+
 export const services = sqliteTable('services', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   slug: text('slug').notNull().unique(),
@@ -78,14 +110,36 @@ export const beforeAfterItems = sqliteTable('before_after_items', {
   updatedAt: text('updated_at').notNull(),
 });
 
+export const testimonials = sqliteTable(
+  'testimonials',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    customerName: text('customer_name').notNull(),
+    customerRoleOrCity: text('customer_role_or_city').notNull().default(''),
+    partOrVehicle: text('part_or_vehicle').notNull(),
+    serviceTitle: text('service_title').notNull().default(''),
+    rating: integer('rating').notNull().default(5),
+    quoteText: text('quote_text').notNull(),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+    sortOrder: integer('sort_order').notNull().default(0),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [index('idx_testimonials_active').on(t.isActive, t.sortOrder)]
+);
+
 export const quoteRequests = sqliteTable('quote_requests', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   trackingCode: text('tracking_code').notNull().unique(),
+  customerSegment: text('customer_segment').notNull().default('automotivo_particular'),
   customerName: text('customer_name').notNull(),
   customerEmail: text('customer_email').notNull(),
   customerPhoneDigits: text('customer_phone_digits').notNull(),
+  cityState: text('city_state').notNull().default(''),
+  companyDocument: text('company_document').notNull().default(''),
   vehicleType: text('vehicle_type').notNull(),
   partName: text('part_name').notNull(),
+  substrateMaterial: text('substrate_material').notNull().default('nao_sei'),
   serviceId: integer('service_id').references(() => services.id, { onDelete: 'set null' }),
   serviceTitleSnapshot: text('service_title_snapshot').notNull(),
   partCondition: text('part_condition').notNull(),
