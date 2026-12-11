@@ -29,6 +29,19 @@ const conditionValues = PART_CONDITIONS.map((c) => c.value) as [
 
 const noLineBreaks = (val: string): boolean => !/[\r\n\0]/.test(val);
 
+const SAFE_LOCAL_MEDIA_RE = /^\/media\/[0-9a-f-]{36}\.(jpg|png|webp)$/i;
+const SAFE_LOCAL_IMAGE_RE = /^\/images\/[a-z0-9._-]+\.(jpg|jpeg|png|webp)$/i;
+const SAFE_HTTPS_URL_RE = /^https:\/\/[^\s"'<>]+$/i;
+
+export function isSafeMediaUrl(val: string): boolean {
+  if (!noLineBreaks(val)) return false;
+  return (
+    SAFE_LOCAL_MEDIA_RE.test(val) ||
+    SAFE_LOCAL_IMAGE_RE.test(val) ||
+    SAFE_HTTPS_URL_RE.test(val)
+  );
+}
+
 export const quoteSimulatorSchema = z.object({
   customerSegment: z.enum(segmentValues).default('automotivo_particular'),
   customerName: z
@@ -153,7 +166,12 @@ export const adminGalleryItemSchema = z.object({
   serviceId: z.coerce.number().int().positive().nullable().optional().default(null),
   title: z.string().trim().min(3).max(140).refine(noLineBreaks),
   description: z.string().trim().min(10).max(800),
-  imagePath: z.string().trim().min(1, 'Imagem obrigatória.').max(15000),
+  imagePath: z
+    .string()
+    .trim()
+    .min(1, 'Imagem obrigatória.')
+    .max(500)
+    .refine(isSafeMediaUrl, 'URL de imagem inválida. Use upload (/media/), /images/ ou https://.'),
   altText: z.string().trim().min(3).max(180).refine(noLineBreaks),
   isActive: z.boolean().default(true),
   sortOrder: z.coerce.number().int().min(0).max(999).default(0),
@@ -163,8 +181,22 @@ export const adminBeforeAfterSchema = z.object({
   title: z.string().trim().min(3).max(140).refine(noLineBreaks),
   categoryLabel: z.string().trim().min(2).max(80).refine(noLineBreaks),
   description: z.string().trim().min(10).max(600),
-  beforeImagePath: z.string().trim().max(15000).nullable().optional().default(null),
-  afterImagePath: z.string().trim().max(15000).nullable().optional().default(null),
+  beforeImagePath: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === '' || isSafeMediaUrl(v), 'URL da imagem ANTES inválida.')
+    .nullable()
+    .optional()
+    .default(null),
+  afterImagePath: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === '' || isSafeMediaUrl(v), 'URL da imagem DEPOIS inválida.')
+    .nullable()
+    .optional()
+    .default(null),
   isActive: z.boolean().default(true),
   sortOrder: z.coerce.number().int().min(0).max(999).default(0),
 });
@@ -211,11 +243,17 @@ export const adminCompanySettingsSchema = z.object({
     .string()
     .trim()
     .max(400)
-    .refine((v) => v === '' || /^https?:\/\//i.test(v), 'Informe uma URL https:// válida do Google.')
+    .refine((v) => v === '' || SAFE_HTTPS_URL_RE.test(v), 'Informe uma URL https:// válida do Google.')
     .optional()
     .default(''),
   googleRatingLabel: z.string().trim().max(60).refine(noLineBreaks).optional().default(''),
-  logoUrl: z.string().trim().max(500).refine(noLineBreaks).optional().default(''),
+  logoUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === '' || isSafeMediaUrl(v), 'URL da logo inválida. Use upload (/media/), /images/ ou https://.')
+    .optional()
+    .default(''),
 });
 
 export const adminOrderStageUpdateSchema = z.object({

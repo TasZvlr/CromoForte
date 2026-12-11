@@ -69,6 +69,150 @@ export function detectSafeImageMime(buffer: Buffer): {
   return null;
 }
 
+/**
+ * Remove segmentos EXIF, XMP, IPTC e comentarios (APP1..APP15, COM) de buffers JPEG
+ * sem alterar os dados da imagem, evitando vazamento de GPS e metadados do aparelho.
+ */
+function stripJpegMetadata(buffer: Buffer): Buffer {
+  if (buffer.length < 4 || buffer[0] !== 0xff || buffer[1] !== 0xd8) {
+    return buffer;
+  }
+
+  const out: Buffer[] = [buffer.subarray(0, 2)];
+  let offset = 2;
+
+  while (offset + 1 < buffer.length) {
+    if (buffer[offset] !== 0xff) {
+      return buffer;
+    }
+
+    // Pula bytes de preenchimento 0xFF
+    while (offset < buffer.length && buffer[offset] === 0xff) {
+      offset += 1;
+    }
+    if (offset >= buffer.length) break;
+
+    const marker = buffer[offset] ?? 0;
+    offset += 1;
+
+    // SOS (Start of Scan): copia o restante do fluxo comprimido integralmente
+    if (marker === 0xda) {
+      out.push(buffer.subarray(offset - 2));
+      return Buffer.concat(out);
+    }
+
+    // EOI ou marcadores standalone (RST0..RST7, TEM)
+    if (marker === 0xd9 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      out.push(Buffer.from([0xff, marker]));
+      if (marker === 0xd9) return Buffer.concat(out);
+      continue;
+    }
+
+    if (offset + 2 > buffer.length) {
+      return buffer;
+    }
+
+    const segLength = buffer.readUInt16BE(offset);
+    if (segLength < 2 || offset + segLength > buffer.length) {
+      return buffer;
+    }
+
+    // Remove APP1..APP15 (0xE1..0xEF: EXIF/XMP/IPTC/ICC) e COM (0xFE)
+    const isMetadataSegment = (marker >= 0xe1 && marker <= 0xef) || marker === 0xfe;
+    if (!isMetadataSegment) {
+      out.push(Buffer.from([0xff, marker]));
+      out.push(buffer.subarray(offset, offset + segLength));
+    }
+
+    offset += segLength;
+  }
+
+  return Buffer.concat(out);
+}
+
+/**
+ * Remove chunks auxiliares de metadados (eXIf, tEXt, iTXt, zTXt, tIME) de PNGs.
+ */
+function stripPngMetadata(buffer: Buffer): Buffer {
+  if (buffer.length < 8) return buffer;
+  const strippedTypes = new Set(['eXIf', 'tEXt', 'iTXt', 'zTXt', 'tIME']);
+  const out: Buffer[] = [buffer.subarray(0, 8)];
+  let offset = 8;
+
+  while (offset + 12 <= buffer.length) {
+    const length = buffer.readUInt32BE(offset);
+    const totalChunkSize = 12 + length;
+    if (offset + totalChunkSize > buffer.length) {
+      return buffer;
+    }
+
+    const type = buffer.subarray(offset + 4, offset + 8).toString('ascii');
+    if (!strippedTypes.has(type)) {
+      out.push(buffer.subarray(offset, offset + totalChunkSize));
+    }
+
+    offset += totalChunkSize;
+    if (type === 'IEND') break;
+  }
+
+  return Buffer.concat(out);
+}
+
+/**
+ * Remove chunks EXIF e XMP de containers WebP (RIFF), atualizando flags VP8X e tamanho RIFF.
+ */
+function stripWebpMetadata(buffer: Buffer): Buffer {
+  if (buffer.length < 12) return buffer;
+  const chunks: Buffer[] = [];
+  let offset = 12;
+  let removedAny = false;
+
+  while (offset + 8 <= buffer.length) {
+    const fourcc = buffer.subarray(offset, offset + 4).toString('ascii');
+    const chunkSize = buffer.readUInt32LE(offset + 4);
+    const paddedSize = chunkSize + (chunkSize % 2);
+    const totalSize = 8 + paddedSize;
+
+    if (offset + 8 + chunkSize > buffer.length) {
+      return buffer;
+    }
+
+    const end = Math.min(buffer.length, offset + totalSize);
+    if (fourcc === 'EXIF' || fourcc === 'XMP ') {
+      removedAny = true;
+    } else if (fourcc === 'VP8X' && chunkSize >= 4) {
+      const vp8xCopy = Buffer.from(buffer.subarray(offset, end));
+      // Limpa bits de EXIF (0x08) e XMP (0x04) no byte de flags do VP8X (offset + 8)
+      vp8xCopy[8] = (vp8xCopy[8] ?? 0) & ~0x0c;
+      chunks.push(vp8xCopy);
+    } else {
+      chunks.push(buffer.subarray(offset, end));
+    }
+
+    offset += totalSize;
+  }
+
+  if (!removedAny) return buffer;
+
+  const payload = Buffer.concat(chunks);
+  const header = Buffer.alloc(12);
+  header.write('RIFF', 0, 'ascii');
+  header.writeUInt32LE(4 + payload.length, 4);
+  header.write('WEBP', 8, 'ascii');
+  return Buffer.concat([header, payload]);
+}
+
+export function stripImageMetadata(buffer: Buffer, mime: AllowedUploadMime): Buffer {
+  try {
+    if (mime === 'image/jpeg') return stripJpegMetadata(buffer);
+    if (mime === 'image/png') return stripPngMetadata(buffer);
+    if (mime === 'image/webp') return stripWebpMetadata(buffer);
+  } catch {
+    // Em caso de estrutura inesperada, preserva o buffer ja validado por magic bytes
+  }
+  return buffer;
+}
+
 function sanitizeOriginalFilename(name: string): string {
   const base = path.basename(name || 'imagem').replace(/[^\w.\- ]+/g, '_');
   return base.slice(0, 120) || 'imagem';
@@ -93,6 +237,7 @@ export async function saveValidatedImage(
     );
   }
 
+  const sanitizedBuffer = stripImageMetadata(buffer, detected.mime);
   const storedFilename = `${randomUUID()}${detected.ext}`;
   const visibility = destination === 'private_quote' ? 'private_quote' : 'public';
 
@@ -101,8 +246,8 @@ export async function saveValidatedImage(
     storedFilename,
     visibility,
     mimeType: detected.mime,
-    sizeBytes: buffer.length,
-    dataBase64: buffer.toString('base64'),
+    sizeBytes: sanitizedBuffer.length,
+    dataBase64: sanitizedBuffer.toString('base64'),
     createdAt: new Date().toISOString(),
   });
 
@@ -112,7 +257,7 @@ export async function saveValidatedImage(
     await fs.mkdir(targetDir, { recursive: true });
     const fullPath = path.resolve(targetDir, storedFilename);
     if (fullPath.startsWith(targetDir + path.sep)) {
-      await fs.writeFile(fullPath, buffer);
+      await fs.writeFile(fullPath, sanitizedBuffer);
     }
   } catch {
     // Ignora falha de cache em filesystem read-only; o registro primario ja esta no banco
@@ -122,9 +267,32 @@ export async function saveValidatedImage(
     originalFilename: sanitizeOriginalFilename(originalName),
     storedFilename,
     mimeType: detected.mime,
-    sizeBytes: buffer.length,
+    sizeBytes: sanitizedBuffer.length,
     publicUrlPath: destination === 'public_media' ? `/media/${storedFilename}` : undefined,
   };
+}
+
+export async function deleteStoredMedia(
+  storedFilename: string,
+  destination: 'private_quote' | 'public_media'
+): Promise<void> {
+  if (!SAFE_FILENAME_RE.test(storedFilename)) return;
+
+  try {
+    await db.delete(mediaBlobs).where(eq(mediaBlobs.storedFilename, storedFilename));
+  } catch {
+    // Melhor esforco no rollback
+  }
+
+  try {
+    const targetDir = destination === 'private_quote' ? PRIVATE_QUOTES_DIR : PUBLIC_UPLOADS_DIR;
+    const fullPath = path.resolve(targetDir, storedFilename);
+    if (fullPath.startsWith(targetDir + path.sep)) {
+      await fs.unlink(fullPath);
+    }
+  } catch {
+    // Arquivo pode nao existir em disco
+  }
 }
 
 export async function readPublicMediaBlob(

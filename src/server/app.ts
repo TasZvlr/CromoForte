@@ -19,13 +19,15 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   const app = Fastify({
     logger: ENV.NODE_ENV === 'development' ? { level: 'warn' } : true,
-    trustProxy: ENV.NODE_ENV === 'production',
+    trustProxy: ENV.NODE_ENV === 'production' || ENV.IS_VERCEL ? (_address, hop) => hop === 0 : false,
   });
 
   await app.register(fastifyHelmet, {
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
         scriptSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com'],
@@ -38,7 +40,13 @@ export async function buildApp(): Promise<FastifyInstance> {
         upgradeInsecureRequests: ENV.NODE_ENV === 'production' ? [] : null,
       },
     },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     crossOriginEmbedderPolicy: false,
+  });
+
+  app.addHook('onSend', async (_req, reply, payload) => {
+    reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    return payload;
   });
 
   await app.register(fastifyCookie);
