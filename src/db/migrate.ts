@@ -39,15 +39,25 @@ export async function runMigrations(): Promise<void> {
       )
       .filter((s) => s.length > 0);
 
-    for (const stmt of statements) {
-      await libsqlClient.execute(stmt);
-    }
+    const tx = await libsqlClient.transaction('write');
+    try {
+      for (const stmt of statements) {
+        await tx.execute(stmt);
+      }
 
-    await libsqlClient.execute({
-      sql: 'INSERT INTO _cf_migrations (name, applied_at) VALUES (?, ?)',
-      args: [fileName, new Date().toISOString()],
-    });
-    console.info(`[CROMOFORTE DB] Migration aplicada: ${fileName}`);
+      await tx.execute({
+        sql: 'INSERT INTO _cf_migrations (name, applied_at) VALUES (?, ?)',
+        args: [fileName, new Date().toISOString()],
+      });
+
+      await tx.commit();
+      console.info(`[CROMOFORTE DB] Migration aplicada: ${fileName}`);
+    } catch (err) {
+      await tx.rollback();
+      throw err;
+    } finally {
+      tx.close();
+    }
   }
 }
 

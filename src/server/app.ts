@@ -6,6 +6,7 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { ENV } from '../config/env.js';
 import { SITE_CONFIG } from '../config/site.js';
+import { initDatabasePragmas } from '../db/index.js';
 import { runSeed } from '../db/seed.js';
 import { MAX_QUOTE_FILES, MAX_UPLOAD_FILE_BYTES } from '../shared/constants.js';
 import { registerAdminApiRoutes } from './routes/admin.api.js';
@@ -13,12 +14,32 @@ import { registerPageRoutes } from './routes/pages.routes.js';
 import { registerPublicApiRoutes } from './routes/public.api.js';
 import { ensurePwaIconsGenerated } from './services/pwaIcons.js';
 
-export async function buildApp(): Promise<FastifyInstance> {
-  await runSeed();
-  await ensurePwaIconsGenerated();
+export interface BuildAppOptions {
+  readonly runStartupSeed?: boolean;
+  readonly ensurePwaIcons?: boolean;
+}
+
+export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyInstance> {
+  const isServerlessPersistentProd = ENV.IS_VERCEL && !ENV.IS_EPHEMERAL_DB;
+  const shouldRunSeed =
+    options.runStartupSeed ??
+    (!isServerlessPersistentProd || process.env.RUN_STARTUP_SEED === 'true');
+  const shouldEnsureIcons =
+    options.ensurePwaIcons ?? (!ENV.IS_VERCEL && ENV.NODE_ENV !== 'production');
+
+  if (shouldRunSeed) {
+    await runSeed();
+  } else {
+    await initDatabasePragmas();
+  }
+
+  if (shouldEnsureIcons) {
+    await ensurePwaIconsGenerated();
+  }
 
   const app = Fastify({
-    logger: ENV.NODE_ENV === 'development' ? { level: 'warn' } : true,
+    logger:
+      ENV.NODE_ENV === 'test' ? false : ENV.NODE_ENV === 'development' ? { level: 'warn' } : true,
     trustProxy: ENV.NODE_ENV === 'production' || ENV.IS_VERCEL ? (_address, hop) => hop === 0 : false,
   });
 

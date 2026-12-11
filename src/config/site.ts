@@ -53,7 +53,7 @@ export const SITE_CONFIG: SiteConfig = Object.freeze({
     'A Cromoforte é especialista em cromagem decorativa automotiva, cromo duro industrial, recuperação de peças e tratamentos galvânicos em Salvador - BA, recebendo peças de todo o Brasil.',
   siteUrl: ENV.SITE_URL,
   copyrightYear: 2026,
-  logoImagePath: ENV.PUBLIC_LOGO_IMAGE_PATH.trim() || '/images/logo-cromoforte.jpg',
+  logoImagePath: ENV.PUBLIC_LOGO_IMAGE_PATH.trim() || '/images/logo-cromoforte.webp',
   contact: Object.freeze({
     whatsappE164: envWhatsapp,
     isWhatsappConfigured: envWhatsapp.length > 0,

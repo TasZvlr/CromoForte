@@ -134,6 +134,7 @@ export type AllowedUploadMime = (typeof ALLOWED_UPLOAD_MIMES)[number];
 
 export const MAX_QUOTE_FILES = 3;
 export const MAX_UPLOAD_FILE_BYTES = 4 * 1024 * 1024; // 4 MB por arquivo (seguro para serverless)
+export const MAX_COMBINED_QUOTE_UPLOAD_BYTES = Math.floor(3.8 * 1024 * 1024); // ~3,8 MB combinados (teto seguro abaixo dos 4,5 MB da Vercel)
 
 export const DIFERENCIAIS_CROMOFORTE: readonly string[] = [
   'Preparação metalúrgica e polimento espelhado sem ondulações',
