@@ -16,14 +16,15 @@ export function escapeHtml(value: string): string {
  * Renderiza a marca da Cromoforte (imagem oficial quando enviada ou marca vetorial provisoria limpa).
  */
 export function renderLogo(variant: LogoVariant = 'header', customLogoUrl?: string): string {
-  const imgPath = (customLogoUrl?.trim() || SITE_CONFIG.logoImagePath.trim());
+  const imgPath = customLogoUrl?.trim() || SITE_CONFIG.logoImagePath.trim();
   if (imgPath !== '') {
     const src = escapeHtml(imgPath);
     if (variant === 'hero') {
-      return `<img src="${src}" alt="Cromoforte" class="brand-logo-img brand-logo-img--hero" decoding="async">`;
+      return `<img src="${src}" alt="Cromoforte" width="164" height="164" fetchpriority="high" class="brand-logo-img brand-logo-img--hero" decoding="async">`;
     }
+    const dim = variant === 'header' ? 44 : 40;
     return `<span class="brand-lockup brand-lockup--${variant}">
-      <img src="${src}" alt="Cromoforte" class="brand-logo-img brand-logo-img--${variant}" decoding="async">
+      <img src="${src}" alt="Cromoforte" width="${dim}" height="${dim}" class="brand-logo-img brand-logo-img--${variant}" decoding="async">
       <span class="brand-wordmark" aria-hidden="true"><span class="brand-wordmark-main">Cromo</span><span class="brand-wordmark-accent">forte</span></span>
     </span>`;
   }

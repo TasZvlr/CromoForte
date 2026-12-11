@@ -6,6 +6,7 @@ import { escapeHtml } from './logo.js';
 interface ViteManifestEntry {
   file: string;
   css?: string[];
+  imports?: string[];
 }
 
 type ViteManifest = Record<string, ViteManifestEntry>;
@@ -34,16 +35,35 @@ function loadManifest(): ViteManifest | null {
   }
 }
 
+function collectImportedChunks(
+  manifest: ViteManifest,
+  entry: ViteManifestEntry,
+  visited = new Set<string>()
+): string[] {
+  const files: string[] = [];
+  for (const importKey of entry.imports ?? []) {
+    if (visited.has(importKey)) continue;
+    visited.add(importKey);
+    const imported = manifest[importKey];
+    if (!imported) continue;
+    files.push(imported.file);
+    files.push(...collectImportedChunks(manifest, imported, visited));
+  }
+  return files;
+}
+
 export function renderViteAssetTags(entryKey: 'src/client/main.ts' | 'src/client/admin.ts'): {
   stylesHtml: string;
+  preloadsHtml: string;
   scriptsHtml: string;
 } {
   const manifest = loadManifest();
   const entry = manifest?.[entryKey];
 
-  if (!entry) {
+  if (!entry || !manifest) {
     return {
       stylesHtml: '',
+      preloadsHtml: '',
       scriptsHtml: '',
     };
   }
@@ -52,7 +72,12 @@ export function renderViteAssetTags(entryKey: 'src/client/main.ts' | 'src/client
     .map((cssFile) => `<link rel="stylesheet" href="/build/${escapeHtml(cssFile)}">`)
     .join('\n  ');
 
+  const preloadFiles = Array.from(new Set(collectImportedChunks(manifest, entry)));
+  const preloadsHtml = preloadFiles
+    .map((chunkFile) => `<link rel="modulepreload" href="/build/${escapeHtml(chunkFile)}">`)
+    .join('\n  ');
+
   const scriptsHtml = `<script type="module" src="/build/${escapeHtml(entry.file)}"></script>`;
 
-  return { stylesHtml, scriptsHtml };
+  return { stylesHtml, preloadsHtml, scriptsHtml };
 }

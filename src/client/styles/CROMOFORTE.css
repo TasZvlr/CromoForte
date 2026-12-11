@@ -368,6 +368,7 @@ html.js-reveal-ready [data-reveal].is-revealed {
   font-weight: 500;
   color: var(--text-gray);
   border-radius: 8px;
+  white-space: nowrap;
   transition: color 0.2s ease, background-color 0.2s ease;
 }
 
@@ -2272,7 +2273,7 @@ footer {
   }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1140px) {
   .menu-toggle {
     display: inline-flex;
   }

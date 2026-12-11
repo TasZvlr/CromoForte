@@ -7,7 +7,7 @@ export function renderAdminPage(
   admin: AuthenticatedAdmin | null,
   logoUrl = ''
 ): string {
-  const { stylesHtml, scriptsHtml } = renderViteAssetTags('src/client/admin.ts');
+  const { stylesHtml, preloadsHtml, scriptsHtml } = renderViteAssetTags('src/client/admin.ts');
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -16,11 +16,12 @@ export function renderAdminPage(
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
   <title>Painel Administrativo | Cromoforte</title>
-  <link rel="icon" type="image/jpeg" href="/images/logo-cromoforte.jpg">
+  <link rel="icon" type="image/png" href="/images/favicon-64.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   ${stylesHtml}
+  ${preloadsHtml}
 </head>
 <body
   data-csrf="${escapeHtml(csrfToken)}"
@@ -100,19 +101,19 @@ export function renderAdminPage(
       </div>
 
       <nav class="adm-tabs" role="tablist" aria-label="Módulos administrativos">
-        <button type="button" class="adm-tab is-active" data-adm-tab="orders">Pedidos &amp; Etapas</button>
-        <button type="button" class="adm-tab" data-adm-tab="quotes">Orçamentos &amp; Fotos</button>
-        <button type="button" class="adm-tab" data-adm-tab="gallery">Galeria</button>
-        <button type="button" class="adm-tab" data-adm-tab="before-after">Antes e Depois</button>
-        <button type="button" class="adm-tab" data-adm-tab="services">Serviços</button>
-        <button type="button" class="adm-tab" data-adm-tab="categories">Categorias</button>
-        <button type="button" class="adm-tab" data-adm-tab="testimonials">Depoimentos</button>
-        <button type="button" class="adm-tab" data-adm-tab="settings">Empresa &amp; Logo</button>
+        <button type="button" id="adm-tab-orders" role="tab" aria-selected="true" aria-controls="adm-tab-content" class="adm-tab is-active" data-adm-tab="orders">Pedidos &amp; Etapas</button>
+        <button type="button" id="adm-tab-quotes" role="tab" aria-selected="false" aria-controls="adm-tab-content" class="adm-tab" data-adm-tab="quotes">Orçamentos &amp; Fotos</button>
+        <button type="button" id="adm-tab-gallery" role="tab" aria-selected="false" aria-controls="adm-tab-content" class="adm-tab" data-adm-tab="gallery">Galeria</button>
+        <button type="button" id="adm-tab-before-after" role="tab" aria-selected="false" aria-controls="adm-tab-content" class="adm-tab" data-adm-tab="before-after">Antes e Depois</button>
+        <button type="button" id="adm-tab-services" role="tab" aria-selected="false" aria-controls="adm-tab-content" class="adm-tab" data-adm-tab="services">Serviços</button>
+        <button type="button" id="adm-tab-categories" role="tab" aria-selected="false" aria-controls="adm-tab-content" class="adm-tab" data-adm-tab="categories">Categorias</button>
+        <button type="button" id="adm-tab-testimonials" role="tab" aria-selected="false" aria-controls="adm-tab-content" class="adm-tab" data-adm-tab="testimonials">Depoimentos</button>
+        <button type="button" id="adm-tab-settings" role="tab" aria-selected="false" aria-controls="adm-tab-content" class="adm-tab" data-adm-tab="settings">Empresa &amp; Logo</button>
       </nav>
 
       <div id="adm-toast" class="adm-alert" hidden role="status" aria-live="polite"></div>
 
-      <div id="adm-tab-content" class="adm-panel"></div>
+      <div id="adm-tab-content" class="adm-panel" role="tabpanel" aria-labelledby="adm-tab-orders"></div>
     </section>
   </main>
 

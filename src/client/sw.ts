@@ -2,15 +2,10 @@
 
 declare const self: ServiceWorkerGlobalScope;
 
-const STATIC_CACHE = 'cromoforte-static-v3';
+const STATIC_CACHE = 'cromoforte-static-v4';
 const OFFLINE_URL = '/offline.html';
 
-const PRECACHE_URLS = [
-  OFFLINE_URL,
-  '/manifest.webmanifest',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-];
+const PRECACHE_URLS = [OFFLINE_URL, '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (event: ExtendableEvent) => {
   event.waitUntil(
@@ -42,11 +37,7 @@ function isStrictlyNetworkOnly(url: URL, method: string): boolean {
 function isStaticAsset(url: URL): boolean {
   if (url.origin === 'https://fonts.gstatic.com') return true;
   if (url.origin !== self.location.origin) return false;
-  return (
-    url.pathname.startsWith('/build/') ||
-    url.pathname.startsWith('/icons/') ||
-    url.pathname === '/manifest.webmanifest'
-  );
+  return url.pathname.startsWith('/build/') || url.pathname.startsWith('/icons/');
 }
 
 self.addEventListener('fetch', (event: FetchEvent) => {
@@ -58,7 +49,30 @@ self.addEventListener('fetch', (event: FetchEvent) => {
     return;
   }
 
-  // 2. Cache-First apenas para bundles com hash imutavel, icones e fontes
+  // 2. Network-First para /manifest.webmanifest (atualizacoes entram imediatamente sem cache preso)
+  if (url.origin === self.location.origin && url.pathname === '/manifest.webmanifest') {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            void caches.open(STATIC_CACHE).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cached = await caches.match(request);
+          if (cached) return cached;
+          return new Response('{}', {
+            status: 503,
+            headers: { 'Content-Type': 'application/manifest+json; charset=utf-8' },
+          });
+        })
+    );
+    return;
+  }
+
+  // 3. Cache-First apenas para bundles com hash imutavel, icones e fontes
   if (isStaticAsset(url)) {
     event.respondWith(
       caches.match(request).then((cached) => {
@@ -75,7 +89,7 @@ self.addEventListener('fetch', (event: FetchEvent) => {
     return;
   }
 
-  // 3. Navegacao publica sempre busca rede fresca; se offline, exibe aviso amigavel com telefone
+  // 4. Navegacao publica sempre busca rede fresca; se offline, exibe aviso amigavel com telefone
   if (request.mode === 'navigate' && url.origin === self.location.origin) {
     event.respondWith(
       fetch(request).catch(async () => {

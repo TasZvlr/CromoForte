@@ -32,8 +32,11 @@ export interface HomeViewProps {
 }
 
 export function renderHomePage(props: HomeViewProps): string {
-  const { stylesHtml, scriptsHtml } = renderViteAssetTags('src/client/main.ts');
+  const { stylesHtml, preloadsHtml, scriptsHtml } = renderViteAssetTags('src/client/main.ts');
   const company = props.company;
+  const canonicalBase = SITE_CONFIG.siteUrl.replace(/\/+$/, '');
+  const canonicalUrl = `${canonicalBase}/`;
+  const ogImageUrl = `${canonicalBase}/images/og-cromoforte.jpg`;
 
   const whatsappHref = company.isWhatsappConfigured
     ? `https://wa.me/${company.whatsappE164}?text=${encodeURIComponent(company.defaultWhatsappMessage)}`
@@ -51,7 +54,8 @@ export function renderHomePage(props: HomeViewProps): string {
     '@type': 'LocalBusiness',
     name: 'Cromoforte',
     description: SITE_CONFIG.description,
-    url: SITE_CONFIG.siteUrl,
+    url: canonicalUrl,
+    image: ogImageUrl,
     telephone: company.isWhatsappConfigured ? `+${company.whatsappE164}` : company.phoneDisplay,
     areaServed: ['Salvador', 'Bahia', 'Brasil'],
     address: {
@@ -208,6 +212,8 @@ export function renderHomePage(props: HomeViewProps): string {
         <img
           src="${imagem}"
           alt="${altText}"
+          width="800"
+          height="600"
           loading="lazy"
           decoding="async"
         >
@@ -450,6 +456,7 @@ export function renderHomePage(props: HomeViewProps): string {
   <title>${escapeHtml(SITE_CONFIG.pageTitle)}</title>
   <meta name="description" content="${escapeHtml(SITE_CONFIG.description)}">
   <meta name="theme-color" content="#08090c">
+  <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
 
   <!-- Open Graph -->
   <meta property="og:type" content="website">
@@ -457,22 +464,33 @@ export function renderHomePage(props: HomeViewProps): string {
   <meta property="og:site_name" content="Cromoforte">
   <meta property="og:title" content="${escapeHtml(SITE_CONFIG.pageTitle)}">
   <meta property="og:description" content="${escapeHtml(SITE_CONFIG.description)}">
-  <meta property="og:url" content="${escapeHtml(SITE_CONFIG.siteUrl)}">
+  <meta property="og:url" content="${escapeHtml(canonicalUrl)}">
+  <meta property="og:image" content="${escapeHtml(ogImageUrl)}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Cromoforte — Cromagem Automotiva e Cromo Duro Industrial em Salvador - BA">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="${escapeHtml(SITE_CONFIG.pageTitle)}">
+  <meta name="twitter:description" content="${escapeHtml(SITE_CONFIG.description)}">
+  <meta name="twitter:image" content="${escapeHtml(ogImageUrl)}">
 
   <!-- PWA & Icons -->
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" type="image/jpeg" href="/images/logo-cromoforte.jpg">
+  <link rel="icon" type="image/png" href="/images/favicon-64.png">
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
 
   <!-- Google Fonts: Poppins -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <!-- Schema.org LocalBusiness -->
   <script type="application/ld+json">${jsonLdHtml}</script>
 
   ${stylesHtml}
+  ${preloadsHtml}
 </head>
 <body>
   <a href="#conteudo-principal" class="skip-link">Pular para o conteúdo principal</a>
@@ -646,6 +664,8 @@ export function renderHomePage(props: HomeViewProps): string {
                   id="ba-img-after"
                   src="${initialAfterSrc}"
                   alt="${initialBaTitle} — Depois da cromagem Cromoforte"
+                  width="960"
+                  height="600"
                   decoding="async"
                 >
               </div>
@@ -654,6 +674,8 @@ export function renderHomePage(props: HomeViewProps): string {
                   id="ba-img-before"
                   src="${initialBeforeSrc}"
                   alt="${initialBaTitle} — Antes da cromagem"
+                  width="960"
+                  height="600"
                   decoding="async"
                 >
               </div>
@@ -1038,15 +1060,14 @@ export function renderHomePage(props: HomeViewProps): string {
                 </div>
 
                 <div class="form-group">
-                  <label for="customerEmail" class="form-label">E-mail (usado também para consulta do pedido)</label>
+                  <label for="customerEmail" class="form-label">E-mail (Opcional — usado também para consulta do pedido)</label>
                   <input
                     type="email"
                     id="customerEmail"
                     name="customerEmail"
                     class="form-control"
-                    placeholder="voce@email.com"
+                    placeholder="voce@email.com (opcional)"
                     autocomplete="email"
-                    required
                   >
                 </div>
               </div>

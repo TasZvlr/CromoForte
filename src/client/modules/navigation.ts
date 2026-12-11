@@ -43,12 +43,12 @@ export function initNavigation(): void {
   const sectionIds = [
     'inicio',
     'servicos',
-    'sobre',
-    'antes-depois',
-    'galeria',
-    'visualizador-3d',
+    'materiais',
+    'portfolio',
+    'envio-nacional',
     'simulador',
     'rastreio',
+    'faq',
     'contato',
   ] as const;
 
@@ -78,7 +78,13 @@ export function initNavigation(): void {
 
     navLinks.forEach((link) => {
       const target = link.getAttribute('href');
-      link.classList.toggle('active', target === `#${activeId}`);
+      const isActive = target === `#${activeId}`;
+      link.classList.toggle('active', isActive);
+      if (isActive) {
+        link.setAttribute('aria-current', 'location');
+      } else {
+        link.removeAttribute('aria-current');
+      }
     });
   }
 
