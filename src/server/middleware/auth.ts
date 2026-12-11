@@ -9,6 +9,9 @@ import { extractClientIp } from './rateLimit.js';
 
 export const ADMIN_SESSION_COOKIE = 'cf_admin_sid';
 const SESSION_DURATION_MS = 12 * 60 * 60 * 1000; // 12 horas
+// Hash Argon2id sintetico usado para equalizar latencia quando o e-mail nao existe
+const DUMMY_PASSWORD_HASH =
+  '$argon2id$v=19$m=19456,t=2,p=1$Y3JvbW9mb3J0ZWR1bW15c2FsdA$K8v7h5v7r6y5t4r3e2w1q0p9o8i7u6y5t4r3e2w1q0o';
 
 export interface AuthenticatedAdmin {
   readonly id: number;
@@ -16,8 +19,16 @@ export interface AuthenticatedAdmin {
   readonly name: string;
 }
 
-function hashSessionToken(rawToken: string): string {
+export function hashSessionToken(rawToken: string): string {
   return createHash('sha256').update(`sid:${rawToken}`).digest('hex');
+}
+
+export function getSessionCsrfBinding(req: FastifyRequest): string {
+  const rawToken = req.cookies[ADMIN_SESSION_COOKIE] || '';
+  if (rawToken.length < 20) {
+    return 'anon';
+  }
+  return hashSessionToken(rawToken);
 }
 
 export async function authenticateAdminCredentials(
@@ -32,6 +43,11 @@ export async function authenticateAdminCredentials(
     .limit(1);
 
   if (!user) {
+    try {
+      await verify(DUMMY_PASSWORD_HASH, password);
+    } catch {
+      // Equaliza tempo de resposta sem revelar existencia da conta
+    }
     return null;
   }
 
@@ -58,7 +74,7 @@ export async function issueAdminSession(
   req: FastifyRequest,
   reply: FastifyReply,
   userId: number
-): Promise<void> {
+): Promise<string> {
   const now = new Date();
   const expiresAt = new Date(now.getTime() + SESSION_DURATION_MS);
   const rawToken = randomBytes(32).toString('base64url');
@@ -83,6 +99,8 @@ export async function issueAdminSession(
     secure: ENV.NODE_ENV === 'production',
     maxAge: Math.floor(SESSION_DURATION_MS / 1000),
   });
+
+  return tokenHash;
 }
 
 export async function destroyAdminSession(req: FastifyRequest, reply: FastifyReply): Promise<void> {

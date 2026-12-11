@@ -62,19 +62,19 @@ if (!parsed.success) {
 const isVercel = Boolean(process.env.VERCEL);
 
 if (
-  parsed.data.NODE_ENV === 'production' &&
+  (parsed.data.NODE_ENV === 'production' || isVercel) &&
   (parsed.data.SESSION_SECRET === PLACEHOLDER_SECRET ||
     parsed.data.SESSION_SECRET.startsWith('dev-only-'))
 ) {
-  if (isVercel) {
-    console.warn(
-      '[Cromoforte ENV] Aviso: configure SESSION_SECRET (min 32 chars) nas Environment Variables da Vercel.'
-    );
-  } else {
-    throw new Error(
-      '[Cromoforte ENV] SESSION_SECRET inseguro em produção. Configure uma chave aleatória real com pelo menos 32 caracteres.'
-    );
-  }
+  throw new Error(
+    '[Cromoforte ENV] SESSION_SECRET inseguro em produção. Configure uma chave aleatória real com pelo menos 32 caracteres.'
+  );
+}
+
+if (parsed.data.NODE_ENV !== 'production' && parsed.data.SITE_URL.startsWith('https://')) {
+  console.warn(
+    '[Cromoforte ENV] Aviso: SITE_URL usa HTTPS mas NODE_ENV não é production (cookies sem flag Secure).'
+  );
 }
 
 const resolvedDatabaseUrl =

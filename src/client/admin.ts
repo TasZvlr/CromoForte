@@ -573,23 +573,39 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const formCard = document.createElement('form');
     formCard.className = 'adm-card';
-    const catOpts = data.categories
-      .map((c) => `<option value="${c.id}">${c.name}</option>`)
-      .join('');
-    const srvOpts = [
-      '<option value="">Sem vínculo específico</option>',
-      ...data.services.map((s) => `<option value="${s.id}">${s.title}</option>`),
-    ].join('');
-
     formCard.innerHTML = `
       <h3 style="margin-bottom:1rem">Novo Projeto na Galeria</h3>
-      <div class="adm-field"><label>Categoria</label><select name="categoryId" class="adm-select" required>${catOpts}</select></div>
-      <div class="adm-field"><label>Serviço Vinculado (pré-seleciona no botão "Orçar peça parecida")</label><select name="serviceId" class="adm-select">${srvOpts}</select></div>
+      <div class="adm-field"><label>Categoria</label><select name="categoryId" class="adm-select" required></select></div>
+      <div class="adm-field"><label>Serviço Vinculado (pré-seleciona no botão "Orçar peça parecida")</label><select name="serviceId" class="adm-select"></select></div>
       <div class="adm-field"><label>Título da Peça</label><input name="title" class="adm-input" required></div>
       <div class="adm-field"><label>Descrição Técnica</label><textarea name="description" class="adm-textarea" required></textarea></div>
       <div class="adm-field"><label>Upload de Foto Real (JPEG/PNG/WebP)</label><input type="file" name="imageFile" accept="image/jpeg,image/png,image/webp" class="adm-input" required></div>
       <button type="submit" class="adm-btn adm-btn--primary adm-btn--full">Publicar na Galeria</button>
     `;
+
+    const categorySelect = formCard.querySelector<HTMLSelectElement>('select[name="categoryId"]');
+    if (categorySelect) {
+      for (const c of data.categories) {
+        const opt = document.createElement('option');
+        opt.value = String(c.id);
+        opt.textContent = c.name;
+        categorySelect.appendChild(opt);
+      }
+    }
+
+    const serviceSelect = formCard.querySelector<HTMLSelectElement>('select[name="serviceId"]');
+    if (serviceSelect) {
+      const noneOpt = document.createElement('option');
+      noneOpt.value = '';
+      noneOpt.textContent = 'Sem vínculo específico';
+      serviceSelect.appendChild(noneOpt);
+      for (const s of data.services) {
+        const opt = document.createElement('option');
+        opt.value = String(s.id);
+        opt.textContent = s.title;
+        serviceSelect.appendChild(opt);
+      }
+    }
 
     formCard.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -909,11 +925,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const logoFileInput = card.querySelector<HTMLInputElement>('#adm-logo-file');
     const logoClearBtn = card.querySelector<HTMLButtonElement>('#adm-logo-clear');
 
+    function isSafePreviewUrl(url: string): boolean {
+      return /^\/(?:media|images)\/[a-zA-Z0-9._-]+$/.test(url) || /^https:\/\/[^\s]+$/i.test(url);
+    }
+
     function refreshLogoPreview(): void {
       if (!previewBox) return;
       previewBox.textContent = '';
       const currentUrl = logoUrlInput?.value.trim() || '';
-      if (currentUrl) {
+      if (currentUrl && isSafePreviewUrl(currentUrl)) {
         const img = document.createElement('img');
         img.src = currentUrl;
         img.alt = 'Logo Cromoforte';
@@ -921,7 +941,9 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         const span = document.createElement('span');
         span.className = 'adm-meta';
-        span.textContent = 'Usando marca vetorial provisória Cromoforte';
+        span.textContent = currentUrl
+          ? 'URL de logo inválida (use /media/, /images/ ou https://)'
+          : 'Usando marca vetorial provisória Cromoforte';
         previewBox.appendChild(span);
       }
     }

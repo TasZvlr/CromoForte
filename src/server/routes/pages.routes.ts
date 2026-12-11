@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { loadPublicCompanyProfile } from '../../config/site.js';
-import { getAuthenticatedAdmin } from '../middleware/auth.js';
+import { getAuthenticatedAdmin, getSessionCsrfBinding } from '../middleware/auth.js';
 import { getOrIssueCsrfCookie } from '../middleware/csrf.js';
 import { renderAdminPage } from '../views/admin.view.js';
 import { renderHomePage } from '../views/home.view.js';
@@ -21,11 +21,12 @@ export async function registerPageRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get('/admin', async (req, reply) => {
-    const csrfToken = getOrIssueCsrfCookie(req, reply);
     const [admin, company] = await Promise.all([
       getAuthenticatedAdmin(req),
       loadPublicCompanyProfile(),
     ]);
+    const csrfBinding = admin ? getSessionCsrfBinding(req) : 'anon';
+    const csrfToken = getOrIssueCsrfCookie(req, reply, csrfBinding);
     const html = renderAdminPage(csrfToken, admin, company.logoUrl);
 
     reply.header('Content-Type', 'text/html; charset=utf-8');

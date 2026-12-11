@@ -203,3 +203,14 @@ export const orderStageHistory = sqliteTable(
   },
   (t) => [index('idx_order_history_order').on(t.orderId)]
 );
+
+export const rateLimits = sqliteTable(
+  'rate_limits',
+  {
+    bucketKey: text('bucket_key').primaryKey(),
+    timestampsJson: text('timestamps_json').notNull(),
+    lastHitMs: integer('last_hit_ms').notNull(),
+    expiresAtMs: integer('expires_at_ms').notNull(),
+  },
+  (t) => [index('idx_rate_limits_expires').on(t.expiresAtMs)]
+);

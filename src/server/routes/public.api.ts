@@ -30,10 +30,20 @@ import type {
   PublicTestimonialDto,
   QuoteSubmissionResponseDto,
 } from '../../shared/types.js';
-import { getOrIssueCsrfCookie, verifyRequestCsrf } from '../middleware/csrf.js';
+import {
+  CSRF_COOKIE_NAME,
+  getOrIssueCsrfCookie,
+  isValidSignedCsrfToken,
+  verifyRequestCsrf,
+} from '../middleware/csrf.js';
 import { checkRateLimit, extractClientIp, hashClientIp } from '../middleware/rateLimit.js';
 import { sendQuoteNotificationEmail } from '../services/mail.service.js';
-import { readPublicMediaBlob, saveValidatedImage } from '../services/storage.service.js';
+import {
+  deleteStoredMedia,
+  readPublicMediaBlob,
+  saveValidatedImage,
+  type ValidatedUploadFile,
+} from '../services/storage.service.js';
 import {
   generateUniqueTrackingCode,
   verifyAndLoadPublicOrder,
@@ -151,13 +161,24 @@ export async function registerPublicApiRoutes(app: FastifyInstance): Promise<voi
   });
 
   app.post('/api/quotes', async (req, reply) => {
-    const rl = checkRateLimit(req, 'quote_submit', 5, 10 * 60_000, 8_000);
+    const rl = await checkRateLimit(req, 'quote_submit', 5, 10 * 60_000, 8_000);
     if (!rl.allowed) {
       const resPayload: QuoteSubmissionResponseDto = {
         success: false,
         message: `Muitas solicitações recentes. Aguarde ${rl.retryAfterSeconds}s e tente novamente.`,
       };
       return reply.status(429).send(resPayload);
+    }
+
+    // Bloqueia uploads multipart sem cookie CSRF valido (ou header CSRF invalido) ANTES de bufferizar arquivos em RAM
+    const csrfCookie = req.cookies[CSRF_COOKIE_NAME] || '';
+    const hasHeaderCsrf =
+      typeof req.headers['x-csrf-token'] === 'string' && req.headers['x-csrf-token'].trim() !== '';
+    if (!csrfCookie || !isValidSignedCsrfToken(csrfCookie) || (hasHeaderCsrf && !verifyRequestCsrf(req))) {
+      return reply.status(403).send({
+        success: false,
+        message: 'Sessão de segurança expirada. Recarregue a página e envie novamente.',
+      } satisfies QuoteSubmissionResponseDto);
     }
 
     const fields: Record<string, string> = {};
@@ -246,8 +267,14 @@ export async function registerPublicApiRoutes(app: FastifyInstance): Promise<voi
       } satisfies QuoteSubmissionResponseDto);
     }
 
-    // Valida e salva fotos privadas por magic bytes no banco + cache
-    const savedAttachments = [];
+    // Valida e salva fotos privadas por magic bytes no banco + cache (com rollback em caso de falha)
+    const savedAttachments: ValidatedUploadFile[] = [];
+    const cleanupSavedAttachments = async (): Promise<void> => {
+      await Promise.all(
+        savedAttachments.map((att) => deleteStoredMedia(att.storedFilename, 'private_quote'))
+      );
+    };
+
     try {
       for (const fileItem of pendingFiles) {
         const saved = await saveValidatedImage(
@@ -258,6 +285,7 @@ export async function registerPublicApiRoutes(app: FastifyInstance): Promise<voi
         savedAttachments.push(saved);
       }
     } catch (err) {
+      await cleanupSavedAttachments();
       return reply.status(422).send({
         success: false,
         message: err instanceof Error ? err.message : 'Arquivo de imagem inválido.',
@@ -299,6 +327,7 @@ export async function registerPublicApiRoutes(app: FastifyInstance): Promise<voi
 
     const quoteId = insertedQuote?.id;
     if (!quoteId) {
+      await cleanupSavedAttachments();
       return reply.status(500).send({
         success: false,
         message: 'Falha interna ao registrar solicitação.',
@@ -398,7 +427,7 @@ export async function registerPublicApiRoutes(app: FastifyInstance): Promise<voi
   });
 
   app.post('/api/orders/track', async (req, reply) => {
-    const rl = checkRateLimit(req, 'order_track', 10, 10 * 60_000, 0);
+    const rl = await checkRateLimit(req, 'order_track', 10, 10 * 60_000, 0);
     if (!rl.allowed) {
       return reply.status(429).send({
         success: false,

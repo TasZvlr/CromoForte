@@ -33,14 +33,21 @@ import {
   authenticateAdminCredentials,
   destroyAdminSession,
   getAuthenticatedAdmin,
+  getSessionCsrfBinding,
   issueAdminSession,
 } from '../middleware/auth.js';
-import { getOrIssueCsrfCookie, verifyRequestCsrf } from '../middleware/csrf.js';
+import { getOrIssueCsrfCookie, rotateCsrfCookie, verifyRequestCsrf } from '../middleware/csrf.js';
 import { checkRateLimit } from '../middleware/rateLimit.js';
 import {
   readPrivateQuoteAttachment,
   saveValidatedImage,
 } from '../services/storage.service.js';
+
+function parsePositiveId(raw: string): number | null {
+  if (!/^\d+$/.test(raw)) return null;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
 
 async function requireAdminAndCsrf(
   req: FastifyRequest,
@@ -54,7 +61,7 @@ async function requireAdminAndCsrf(
       .send({ success: false, message: 'Autenticação administrativa necessária.' });
     return null;
   }
-  if (requireCsrf && !verifyRequestCsrf(req)) {
+  if (requireCsrf && !verifyRequestCsrf(req, undefined, getSessionCsrfBinding(req))) {
     await reply.status(403).send({ success: false, message: 'Token CSRF inválido ou ausente.' });
     return null;
   }
@@ -63,7 +70,7 @@ async function requireAdminAndCsrf(
 
 export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/admin/login', async (req, reply) => {
-    const rl = checkRateLimit(req, 'admin_login', 5, 15 * 60_000, 1_000);
+    const rl = await checkRateLimit(req, 'admin_login', 5, 15 * 60_000, 1_000);
     if (!rl.allowed) {
       return reply.status(429).send({
         success: false,
@@ -94,8 +101,8 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
       });
     }
 
-    await issueAdminSession(req, reply, admin.id);
-    const freshCsrf = getOrIssueCsrfCookie(req, reply);
+    const sessionBinding = await issueAdminSession(req, reply, admin.id);
+    const freshCsrf = rotateCsrfCookie(reply, sessionBinding);
 
     return reply.status(200).send({
       success: true,
@@ -105,16 +112,20 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
   });
 
   app.post('/api/admin/logout', async (req, reply) => {
-    if (!verifyRequestCsrf(req)) {
+    const admin = await getAuthenticatedAdmin(req);
+    const csrfBinding = admin ? getSessionCsrfBinding(req) : 'anon';
+    if (!verifyRequestCsrf(req, undefined, csrfBinding)) {
       return reply.status(403).send({ success: false, message: 'Token CSRF inválido.' });
     }
     await destroyAdminSession(req, reply);
+    rotateCsrfCookie(reply, 'anon');
     return reply.status(200).send({ success: true });
   });
 
   app.get('/api/admin/session', async (req, reply) => {
     const admin = await getAuthenticatedAdmin(req);
-    const csrfToken = getOrIssueCsrfCookie(req, reply);
+    const csrfBinding = admin ? getSessionCsrfBinding(req) : 'anon';
+    const csrfToken = getOrIssueCsrfCookie(req, reply, csrfBinding);
     return reply.status(200).send({
       authenticated: Boolean(admin),
       admin,
@@ -253,8 +264,8 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
     const admin = await requireAdminAndCsrf(req, reply, false);
     if (!admin) return;
 
-    const attId = Number.parseInt(req.params.id, 10);
-    if (!Number.isFinite(attId) || attId <= 0) {
+    const attId = parsePositiveId(req.params.id);
+    if (!attId) {
       return reply.status(400).send({ success: false, message: 'ID inválido.' });
     }
 
@@ -333,9 +344,9 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
 
   app.put<{ Params: { id: string } }>('/api/admin/testimonials/:id', async (req, reply) => {
     if (!(await requireAdminAndCsrf(req, reply, true))) return;
-    const id = Number.parseInt(req.params.id, 10);
+    const id = parsePositiveId(req.params.id);
     const parsed = adminTestimonialSchema.safeParse(req.body);
-    if (!Number.isFinite(id) || !parsed.success) {
+    if (!id || !parsed.success) {
       return reply.status(422).send({ success: false, message: 'Dados inválidos.' });
     }
     const [updated] = await db
@@ -348,7 +359,10 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
 
   app.delete<{ Params: { id: string } }>('/api/admin/testimonials/:id', async (req, reply) => {
     if (!(await requireAdminAndCsrf(req, reply, true))) return;
-    const id = Number.parseInt(req.params.id, 10);
+    const id = parsePositiveId(req.params.id);
+    if (!id) {
+      return reply.status(400).send({ success: false, message: 'ID inválido.' });
+    }
     await db.delete(testimonials).where(eq(testimonials.id, id));
     return reply.status(200).send({ success: true });
   });
@@ -374,9 +388,9 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
 
   app.put<{ Params: { id: string } }>('/api/admin/services/:id', async (req, reply) => {
     if (!(await requireAdminAndCsrf(req, reply, true))) return;
-    const id = Number.parseInt(req.params.id, 10);
+    const id = parsePositiveId(req.params.id);
     const parsed = adminServiceSchema.safeParse(req.body);
-    if (!Number.isFinite(id) || !parsed.success) {
+    if (!id || !parsed.success) {
       return reply.status(422).send({ success: false, message: 'Dados inválidos para o serviço.' });
     }
     const [updated] = await db
@@ -389,7 +403,10 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
 
   app.delete<{ Params: { id: string } }>('/api/admin/services/:id', async (req, reply) => {
     if (!(await requireAdminAndCsrf(req, reply, true))) return;
-    const id = Number.parseInt(req.params.id, 10);
+    const id = parsePositiveId(req.params.id);
+    if (!id) {
+      return reply.status(400).send({ success: false, message: 'ID inválido.' });
+    }
     await db.delete(services).where(eq(services.id, id));
     return reply.status(200).send({ success: true });
   });
@@ -414,9 +431,9 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
 
   app.put<{ Params: { id: string } }>('/api/admin/categories/:id', async (req, reply) => {
     if (!(await requireAdminAndCsrf(req, reply, true))) return;
-    const id = Number.parseInt(req.params.id, 10);
+    const id = parsePositiveId(req.params.id);
     const parsed = adminCategorySchema.safeParse(req.body);
-    if (!Number.isFinite(id) || !parsed.success) {
+    if (!id || !parsed.success) {
       return reply.status(422).send({ success: false, message: 'Dados inválidos.' });
     }
     const [updated] = await db
@@ -429,7 +446,10 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
 
   app.delete<{ Params: { id: string } }>('/api/admin/categories/:id', async (req, reply) => {
     if (!(await requireAdminAndCsrf(req, reply, true))) return;
-    const id = Number.parseInt(req.params.id, 10);
+    const id = parsePositiveId(req.params.id);
+    if (!id) {
+      return reply.status(400).send({ success: false, message: 'ID inválido.' });
+    }
     try {
       await db.delete(categories).where(eq(categories.id, id));
       return reply.status(200).send({ success: true });
@@ -450,31 +470,46 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
       return reply.status(422).send({ success: false, message: parsed.error.issues[0]?.message });
     }
     const now = new Date().toISOString();
-    const [created] = await db
-      .insert(galleryItems)
-      .values({ ...parsed.data, createdAt: now, updatedAt: now })
-      .returning();
-    return reply.status(201).send({ success: true, item: created });
+    try {
+      const [created] = await db
+        .insert(galleryItems)
+        .values({ ...parsed.data, createdAt: now, updatedAt: now })
+        .returning();
+      return reply.status(201).send({ success: true, item: created });
+    } catch {
+      return reply
+        .status(422)
+        .send({ success: false, message: 'Categoria ou serviço vinculado inválido.' });
+    }
   });
 
   app.put<{ Params: { id: string } }>('/api/admin/gallery/:id', async (req, reply) => {
     if (!(await requireAdminAndCsrf(req, reply, true))) return;
-    const id = Number.parseInt(req.params.id, 10);
+    const id = parsePositiveId(req.params.id);
     const parsed = adminGalleryItemSchema.safeParse(req.body);
-    if (!Number.isFinite(id) || !parsed.success) {
+    if (!id || !parsed.success) {
       return reply.status(422).send({ success: false, message: 'Dados inválidos.' });
     }
-    const [updated] = await db
-      .update(galleryItems)
-      .set({ ...parsed.data, updatedAt: new Date().toISOString() })
-      .where(eq(galleryItems.id, id))
-      .returning();
-    return reply.status(200).send({ success: true, item: updated });
+    try {
+      const [updated] = await db
+        .update(galleryItems)
+        .set({ ...parsed.data, updatedAt: new Date().toISOString() })
+        .where(eq(galleryItems.id, id))
+        .returning();
+      return reply.status(200).send({ success: true, item: updated });
+    } catch {
+      return reply
+        .status(422)
+        .send({ success: false, message: 'Categoria ou serviço vinculado inválido.' });
+    }
   });
 
   app.delete<{ Params: { id: string } }>('/api/admin/gallery/:id', async (req, reply) => {
     if (!(await requireAdminAndCsrf(req, reply, true))) return;
-    const id = Number.parseInt(req.params.id, 10);
+    const id = parsePositiveId(req.params.id);
+    if (!id) {
+      return reply.status(400).send({ success: false, message: 'ID inválido.' });
+    }
     await db.delete(galleryItems).where(eq(galleryItems.id, id));
     return reply.status(200).send({ success: true });
   });
@@ -496,9 +531,9 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
 
   app.put<{ Params: { id: string } }>('/api/admin/before-after/:id', async (req, reply) => {
     if (!(await requireAdminAndCsrf(req, reply, true))) return;
-    const id = Number.parseInt(req.params.id, 10);
+    const id = parsePositiveId(req.params.id);
     const parsed = adminBeforeAfterSchema.safeParse(req.body);
-    if (!Number.isFinite(id) || !parsed.success) {
+    if (!id || !parsed.success) {
       return reply.status(422).send({ success: false, message: 'Dados inválidos.' });
     }
     const [updated] = await db
@@ -511,7 +546,10 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
 
   app.delete<{ Params: { id: string } }>('/api/admin/before-after/:id', async (req, reply) => {
     if (!(await requireAdminAndCsrf(req, reply, true))) return;
-    const id = Number.parseInt(req.params.id, 10);
+    const id = parsePositiveId(req.params.id);
+    if (!id) {
+      return reply.status(400).send({ success: false, message: 'ID inválido.' });
+    }
     await db.delete(beforeAfterItems).where(eq(beforeAfterItems.id, id));
     return reply.status(200).send({ success: true });
   });
@@ -520,9 +558,9 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
   app.patch<{ Params: { id: string } }>('/api/admin/quotes/:id/status', async (req, reply) => {
     const admin = await requireAdminAndCsrf(req, reply, true);
     if (!admin) return;
-    const id = Number.parseInt(req.params.id, 10);
+    const id = parsePositiveId(req.params.id);
     const parsed = adminQuoteStatusUpdateSchema.safeParse(req.body);
-    if (!Number.isFinite(id) || !parsed.success) {
+    if (!id || !parsed.success) {
       return reply.status(422).send({ success: false, message: 'Status inválido.' });
     }
 
@@ -566,9 +604,9 @@ export async function registerAdminApiRoutes(app: FastifyInstance): Promise<void
     const admin = await requireAdminAndCsrf(req, reply, true);
     if (!admin) return;
 
-    const id = Number.parseInt(req.params.id, 10);
+    const id = parsePositiveId(req.params.id);
     const parsed = adminOrderStageUpdateSchema.safeParse(req.body);
-    if (!Number.isFinite(id) || !parsed.success) {
+    if (!id || !parsed.success) {
       return reply.status(422).send({ success: false, message: 'Etapa inválida.' });
     }
 
