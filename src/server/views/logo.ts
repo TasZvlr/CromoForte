@@ -25,7 +25,7 @@ export function renderLogo(variant: LogoVariant = 'header', customLogoUrl?: stri
     const dim = variant === 'header' ? 44 : 40;
     return `<span class="brand-lockup brand-lockup--${variant}">
       <img src="${src}" alt="Cromoforte" width="${dim}" height="${dim}" class="brand-logo-img brand-logo-img--${variant}" decoding="async">
-      <span class="brand-wordmark" aria-hidden="true"><span class="brand-wordmark-main">Cromo</span><span class="brand-wordmark-accent">forte</span></span>
+      <span class="brand-wordmark brand-name" aria-hidden="true"><span class="brand-wordmark-main">Cromo</span><span class="brand-wordmark-accent">forte</span></span>
     </span>`;
   }
 
@@ -86,7 +86,7 @@ export function renderLogo(variant: LogoVariant = 'header', customLogoUrl?: stri
   <rect x="4" y="4" width="40" height="40" rx="11" fill="#0c0e13" stroke="url(#${metalGrad})" stroke-width="2"/>
   <path d="M31.2 16.8C29.4 14.7 26.8 13.4 24 13.4C18.1 13.4 13.4 18.1 13.4 24C13.4 29.9 18.1 34.6 24 34.6C26.9 34.6 29.5 33.2 31.3 31.1" stroke="url(#${cyanGrad})" stroke-width="4.8" stroke-linecap="round"/>
   <circle cx="33.5" cy="24" r="1.7" fill="#22d3ee"/>
-  <text x="54" y="31.5" font-family="'Poppins', sans-serif" font-size="21.5" font-weight="800" letter-spacing="0.6">
+  <text x="54" y="31.5" font-family="'Archivo', sans-serif" font-size="21.5" font-weight="800" letter-spacing="0.6">
     <tspan fill="url(#${textGrad})">Cromo</tspan><tspan fill="#22d3ee">forte</tspan>
   </text>
 </svg>`;

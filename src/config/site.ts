@@ -47,10 +47,10 @@ const envEmail = isValidEmail(ENV.COMPANY_EMAIL) ? ENV.COMPANY_EMAIL.trim() : ''
 export const SITE_CONFIG: SiteConfig = Object.freeze({
   brandUpper: 'CROMOFORTE',
   brandTitle: 'Cromoforte',
-  pageTitle: 'Cromoforte | Cromagem Automotiva e Industrial em Salvador - BA',
-  slogan: 'Engenharia de Superfícies e Acabamento Metálico de Alto Padrão',
+  pageTitle: 'Cromoforte | Cromagem em Salvador e Galvanoplastia na Bahia',
+  slogan: 'Engenharia de Superfícies, Cromagem Decorativa e Cromo Duro Industrial',
   description:
-    'A Cromoforte é especialista em cromagem decorativa automotiva, cromo duro industrial, recuperação de peças e tratamentos galvânicos em Salvador - BA, recebendo peças de todo o Brasil.',
+    'Cromagem em Salvador e galvanoplastia em Salvador e Bahia: cromagem decorativa automotiva, cromo duro industrial e restauração de peças com envio para todo o Brasil.',
   siteUrl: ENV.SITE_URL,
   copyrightYear: 2026,
   logoImagePath: ENV.PUBLIC_LOGO_IMAGE_PATH.trim() || '/images/logo-cromoforte.webp',

@@ -136,13 +136,31 @@ export const MAX_QUOTE_FILES = 3;
 export const MAX_UPLOAD_FILE_BYTES = 4 * 1024 * 1024; // 4 MB por arquivo (seguro para serverless)
 export const MAX_COMBINED_QUOTE_UPLOAD_BYTES = Math.floor(3.8 * 1024 * 1024); // ~3,8 MB combinados (teto seguro abaixo dos 4,5 MB da Vercel)
 
+export const AVERAGE_LEAD_TIME_LABEL = '14 a 30 dias úteis';
+
+export const LEAD_TIME_PROCESS_SUMMARY =
+  'Processo completo em bancada: descromo químico, polimento mecânico espelhado e banhos sequenciais de cobre, níquel e cromo.';
+
+export const SERVICE_LEAD_TIMES_BY_SLUG: Readonly<Record<string, string>> = {
+  'cromagem-decorativa': '14 a 20 dias úteis',
+  'cromagem-dura': '20 a 30 dias úteis',
+  'cromagem-industrial': '20 a 30 dias úteis',
+  'recuperacao-de-pecas': '20 a 30 dias úteis',
+  'cromagem-rapida': '14 a 20 dias úteis',
+  'tratamentos-especiais': '20 a 30 dias úteis',
+};
+
+export function getServiceLeadTime(slug: string): string {
+  return SERVICE_LEAD_TIMES_BY_SLUG[slug] ?? AVERAGE_LEAD_TIME_LABEL;
+}
+
 export const DIFERENCIAIS_CROMOFORTE: readonly string[] = [
-  'Preparação metalúrgica e polimento espelhado sem ondulações',
-  'Atendimento automotivo (restauração/custom) e industrial (cromo duro)',
-  'Controle rigoroso de aderência, espessura de camada e brilho',
-  'Sede em Salvador - BA com recebimento via Correios e transportadoras',
-  'Triagem transparente por foto antes do envio da peça',
-  'Rastreamento online por protocolo em todas as etapas do banho',
+  'Preparação metalúrgica: descromo, polimento mecânico espelhado e banhos de cobre, níquel e cromo',
+  'Atendimento automotivo (restauração/custom) e industrial (cromo duro) em Salvador e Bahia',
+  'Prazo médio transparente de 14 a 30 dias úteis com controle de aderência e espessura',
+  'Sede em Salvador - BA com envio e recebimento para todo o Brasil via Correios e transportadoras',
+  'Triagem transparente por foto antes do envio — orçamento sob análise da peça',
+  'Rastreamento online por protocolo em todas as etapas do processo galvânico',
 ];
 
 export const NATIONAL_SHIPPING_STEPS = [
@@ -163,16 +181,16 @@ export const NATIONAL_SHIPPING_STEPS = [
   {
     step: '03',
     icon: 'shield-check',
-    title: 'Inspeção de Bancada e Banho',
+    title: 'Bancada e Banhos (14 a 30 dias úteis)',
     description:
-      'Na chegada, validamos o substrato, aprovamos o orçamento definitivo com você e liberamos o protocolo para acompanhar cada etapa online.',
+      'Após aprovação do orçamento definitivo, executamos descromo, polimento espelhado e banhos de cobre, níquel e cromo com protocolo rastreável.',
   },
   {
     step: '04',
     icon: 'truck',
     title: 'Inspeção Final e Retorno',
     description:
-      'Após controle de qualidade do acabamento cromado, embalamos a peça com proteção anticorrosiva para retirada ou despacho de volta.',
+      'Após controle de qualidade do acabamento cromado, embalamos a peça com proteção anticorrosiva para retirada em Salvador ou despacho para todo o Brasil.',
   },
 ] as const;
 
@@ -201,9 +219,14 @@ export const POST_CHROME_CARE_RULES = [
 
 export const FAQ_ITEMS = [
   {
+    question: 'Qual é o prazo médio de entrega da cromagem na Cromoforte?',
+    answer:
+      'O prazo médio é de 14 a 30 dias úteis após a aprovação do orçamento e o recebimento da peça em bancada. Peças menores, decorativas ou de polimento direto costumam levar de 14 a 20 dias úteis; já peças maiores, restaurações com corrosão/descromo ou lotes industriais levam de 20 a 30 dias úteis. Esse prazo garante todas as etapas reais do processo artesanal e industrial: descromo, polimento mecânico espelhado e banhos sequenciais de cobre, níquel e cromo.',
+  },
+  {
     question: 'Por que o simulador não informa um preço automático na hora?',
     answer:
-      'Na galvanoplastia real, o custo depende da área superficial, do material base (aço, zamac, alumínio, inox, ABS), da necessidade de desplacar cromo antigo e do nível de corrosão ou retífica. A avaliação por foto garante um orçamento honesto e sem surpresas.',
+      'Na galvanoplastia real, o orçamento é feito sob análise da peça: o valor depende da área superficial, do material base (aço, zamac, alumínio, inox, ABS), da necessidade de descromo antigo e do nível de corrosão ou retífica. A avaliação por foto garante um orçamento honesto e sem surpresas.',
   },
   {
     question: 'Quais materiais a Cromoforte consegue cromar?',
@@ -213,12 +236,12 @@ export const FAQ_ITEMS = [
   {
     question: 'Qual a diferença entre Cromagem Decorativa e Cromo Duro Industrial?',
     answer:
-      'A cromagem decorativa foca em estética espelhada e proteção anticorrosiva (com camadas de nivelamento para carros, motos e acessórios). Já o cromo duro deposita uma camada espessa diretamente sobre o metal base para máxima dureza superficial, baixo atrito e recuperação dimensional de hastes, eixos e cilindros industriais.',
+      'A cromagem decorativa foca em estética espelhada e proteção anticorrosiva com banhos sequenciais de cobre, níquel e cromo para carros, motos e acessórios. Já o cromo duro deposita uma camada espessa diretamente sobre o metal base para máxima dureza superficial, baixo atrito e recuperação dimensional de hastes, eixos e cilindros industriais.',
   },
   {
     question: 'Moro fora de Salvador. Posso enviar minhas peças pelos Correios ou transportadora?',
     answer:
-      'Sim. Atendemos clientes de toda a Bahia e de outros estados. Basta realizar a pré-avaliação com fotos pelo simulador ou WhatsApp (71) 9 9102-2674 para receber as instruções seguras de embalagem e envio.',
+      'Sim. Atendemos clientes de Salvador, interior da Bahia e todo o Brasil via Correios e transportadoras. Basta realizar a pré-avaliação com fotos pelo simulador ou WhatsApp (71) 9 9102-2674 para receber as instruções seguras de embalagem, envio e previsão de prazo (14 a 30 dias úteis em bancada mais o transporte).',
   },
   {
     question: 'Como proteger peças cromadas contra a maresia?',

@@ -52,11 +52,15 @@ function collectImportedChunks(
   return files;
 }
 
-export function renderViteAssetTags(entryKey: 'src/client/main.ts' | 'src/client/admin.ts'): {
-  stylesHtml: string;
-  preloadsHtml: string;
-  scriptsHtml: string;
-} {
+export interface RenderedViteAssets {
+  readonly stylesHtml: string;
+  readonly preloadsHtml: string;
+  readonly scriptsHtml: string;
+}
+
+export function renderViteAssetTags(
+  entryKey: 'src/client/main.ts' | 'src/client/admin.ts'
+): RenderedViteAssets {
   const manifest = loadManifest();
   const entry = manifest?.[entryKey];
 
