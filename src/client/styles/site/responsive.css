@@ -1,0 +1,185 @@
+/* ==========================================================================
+   Responsividade e Acessibilidade de Movimento (prefers-reduced-motion)
+   ========================================================================== */
+
+@media (max-width: 1140px) {
+  .menu-toggle {
+    display: inline-flex;
+  }
+
+  .header-cta {
+    display: none;
+  }
+
+  #nav-principal {
+    position: fixed;
+    top: var(--header-height);
+    left: 0;
+    width: 100%;
+    background-color: rgba(7, 9, 13, 0.98);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--chrome-edge);
+    padding: 1.25rem 1.5rem 1.75rem;
+    transform: translateY(-12px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s ease, visibility 0.22s ease;
+  }
+
+  #nav-principal.is-open {
+    transform: translateY(0);
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .nav-list {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+  }
+
+  .nav-link {
+    padding: 0.8rem 1rem;
+    font-size: 0.96rem;
+  }
+}
+
+@media (max-width: 1080px) {
+  .services-grid,
+  .gallery-grid,
+  .materials-grid,
+  .testimonials-grid,
+  .shipping-steps-grid,
+  .hero-pillars {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .shipping-step-card:not(:last-child)::after {
+    display: none;
+  }
+
+  .about-grid,
+  .simulator-layout,
+  .contact-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+  }
+
+  .footer-inner {
+    grid-template-columns: 1fr;
+    text-align: center;
+    justify-items: center;
+  }
+
+  .footer-brand {
+    align-items: center;
+  }
+
+  .footer-links {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 768px) {
+  .container {
+    padding-inline: 1.15rem;
+  }
+
+  .section {
+    padding-block: 4.25rem;
+  }
+
+  .section-header {
+    margin-bottom: 2.5rem;
+  }
+
+  #inicio {
+    padding-top: calc(var(--header-height) + 3.25rem);
+    padding-bottom: 4.25rem;
+  }
+
+  .services-grid,
+  .gallery-grid,
+  .materials-grid,
+  .testimonials-grid,
+  .shipping-steps-grid,
+  .hero-pillars,
+  .segment-selector,
+  .condition-guide-grid,
+  .care-rules-grid,
+  .differentials-list,
+  .form-row,
+  .tracker-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .btn {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.3;
+  }
+
+  .panel-card {
+    padding: 1.4rem;
+  }
+
+  .services-leadtime-strip {
+    padding: 1rem 1.1rem;
+  }
+
+  .services-leadtime-strip-tag {
+    white-space: normal;
+  }
+
+  .hero-badge {
+    font-size: 0.76rem;
+    padding: 0.42rem 0.9rem;
+  }
+
+  .hero-actions {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .hero-actions .btn {
+    width: 100%;
+  }
+
+  .gallery-search-box {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .lightbox-caption,
+  .ba-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 1.15rem;
+  }
+
+  .lightbox-actions {
+    width: 100%;
+  }
+
+  .lightbox-actions .btn {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

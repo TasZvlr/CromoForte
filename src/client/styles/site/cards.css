@@ -1,0 +1,571 @@
+/* ==========================================================================
+   Diferenciacao Visual de Cards: Servicos, Materiais, Envio, Stats e Avaliacoes
+   ========================================================================== */
+
+/* --- Faixa de Prazo Medio Real na secao Servicos --- */
+.services-leadtime-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  padding: 1.1rem 1.4rem;
+  margin-bottom: 2.25rem;
+  border-radius: var(--radius-md);
+  background: var(--chrome-surface-gradient), var(--bg-card-alt);
+  border: 1px solid var(--chrome-edge);
+  box-shadow: inset 0 1px 0 var(--chrome-specular);
+}
+
+.services-leadtime-strip-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  flex: 1 1 360px;
+}
+
+.services-leadtime-strip-main svg {
+  width: 20px;
+  height: 20px;
+  color: var(--accent-blue-hover);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.services-leadtime-strip-main strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text-white);
+  margin-bottom: 0.15rem;
+}
+
+.services-leadtime-strip-main span {
+  display: block;
+  font-size: 0.86rem;
+  color: var(--text-gray);
+  line-height: 1.5;
+}
+
+.services-leadtime-strip-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  background-color: rgba(248, 250, 252, 0.06);
+  border: 1px solid var(--chrome-edge);
+  color: var(--silver-bright);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* --- 1. Servicos: cards estruturados de destaque com badge de prazo --- */
+.services-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.6rem;
+}
+
+.service-card {
+  background: var(--chrome-surface-gradient), var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-lg);
+  padding: 1.9rem 1.75rem 1.6rem;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  transition: border-color 0.24s ease, box-shadow 0.24s ease, transform 0.24s ease;
+}
+
+.service-card:hover {
+  border-color: var(--chrome-edge-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 16px 34px -14px rgba(0, 0, 0, 0.78);
+  transform: translateY(-4px);
+}
+
+.service-card--featured {
+  border-color: rgba(226, 232, 240, 0.38);
+  background:
+    linear-gradient(160deg, rgba(248, 250, 252, 0.09) 0%, rgba(19, 23, 32, 0.96) 44%),
+    var(--bg-card);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 18px 36px -16px rgba(0, 0, 0, 0.85);
+}
+
+.service-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.service-badge {
+  padding: 0.3rem 0.72rem;
+  border-radius: 999px;
+  background-color: rgba(6, 182, 212, 0.12);
+  border: 1px solid rgba(34, 211, 238, 0.38);
+  color: var(--accent-blue-hover);
+  font-family: var(--font-display);
+  font-size: 0.69rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.service-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(145deg, #212836 0%, #121620 100%);
+  border: 1px solid var(--chrome-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  color: var(--chrome-bright);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.service-card--featured .service-icon {
+  border-color: rgba(34, 211, 238, 0.35);
+  color: var(--accent-blue-hover);
+}
+
+.service-icon svg {
+  width: 23px;
+  height: 23px;
+}
+
+.service-title {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text-white);
+  margin-bottom: 0.65rem;
+}
+
+.service-leadtime-row {
+  margin-bottom: 0.85rem;
+}
+
+.service-leadtime {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 6px;
+  background-color: rgba(248, 250, 252, 0.05);
+  border: 1px solid rgba(226, 232, 240, 0.16);
+  color: var(--chrome-mid);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.service-leadtime svg {
+  width: 14px;
+  height: 14px;
+  color: var(--accent-blue-hover);
+  flex-shrink: 0;
+}
+
+.service-description {
+  color: var(--text-gray);
+  font-size: 0.92rem;
+  line-height: 1.66;
+  flex-grow: 1;
+  margin-bottom: 1.1rem;
+}
+
+.service-quote-note {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-bottom: 1rem;
+}
+
+.service-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 0.45rem;
+  font-size: 0.87rem;
+  font-weight: 600;
+  color: var(--silver-bright);
+  padding-top: 0.9rem;
+  border-top: 1px solid rgba(226, 232, 240, 0.12);
+  transition: color 0.2s ease;
+}
+
+.service-cta svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent-blue-hover);
+  transition: transform 0.2s ease;
+}
+
+.service-cta:hover {
+  color: #ffffff;
+}
+
+.service-cta:hover svg {
+  transform: translateX(4px);
+}
+
+/* --- 2. Materiais: fichas tecnicas compactas com barra lateral de status --- */
+.materials-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.15rem;
+}
+
+.material-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-left-width: 3px;
+  border-radius: 10px;
+  padding: 1.25rem 1.3rem;
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.22s ease, background-color 0.22s ease;
+}
+
+.material-card--direct {
+  border-left-color: #34d399;
+}
+
+.material-card--special {
+  border-left-color: var(--accent-blue-hover);
+}
+
+.material-card--review {
+  border-left-color: #fbbf24;
+}
+
+.material-card:hover {
+  background-color: var(--bg-card-alt);
+  border-top-color: var(--chrome-edge);
+  border-right-color: var(--chrome-edge);
+  border-bottom-color: var(--chrome-edge);
+}
+
+.material-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+}
+
+.material-title {
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--text-white);
+}
+
+.material-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.2rem 0.58rem;
+  border-radius: 4px;
+}
+
+.material-badge--direct {
+  background-color: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.36);
+  color: #6ee7b7;
+}
+
+.material-badge--special {
+  background-color: rgba(6, 182, 212, 0.12);
+  border: 1px solid rgba(34, 211, 238, 0.36);
+  color: var(--accent-blue-hover);
+}
+
+.material-badge--review {
+  background-color: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.38);
+  color: #fcd34d;
+}
+
+.material-note {
+  font-size: 0.86rem;
+  color: var(--text-gray);
+  line-height: 1.56;
+  flex-grow: 1;
+  margin-bottom: 0.95rem;
+}
+
+.material-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  align-self: flex-start;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--chrome-mid);
+  padding: 0.32rem 0;
+  transition: color 0.2s ease;
+}
+
+.material-cta svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent-blue-hover);
+  transition: transform 0.2s ease;
+}
+
+.material-cta:hover {
+  color: #ffffff;
+}
+
+.material-cta:hover svg {
+  transform: translateX(3px);
+}
+
+/* --- 3. Envio Nacional: fluxo numerado com linha conectora --- */
+.shipping-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.25rem;
+  position: relative;
+}
+
+.shipping-step-card {
+  position: relative;
+  background-color: #0e1118;
+  border: 1px solid var(--border-color);
+  border-top: 2px solid var(--chrome-edge);
+  border-radius: var(--radius-md);
+  padding: 1.5rem 1.35rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.shipping-step-card:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 2.35rem;
+  right: -1.25rem;
+  width: 1.25rem;
+  height: 1px;
+  background: linear-gradient(90deg, var(--chrome-edge-strong), rgba(226, 232, 240, 0.1));
+}
+
+.shipping-step-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.shipping-step-num {
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  font-weight: 800;
+  line-height: 1;
+  background: var(--chrome-text-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-variant-numeric: tabular-nums;
+}
+
+.shipping-step-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #1d2330 0%, #11151e 100%);
+  border: 1px solid var(--chrome-edge);
+  color: var(--chrome-bright);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.shipping-step-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.shipping-step-title {
+  font-family: var(--font-display);
+  font-size: 1.06rem;
+  font-weight: 700;
+  color: var(--text-white);
+  margin-bottom: 0.55rem;
+  line-height: 1.3;
+}
+
+.shipping-step-desc {
+  color: var(--text-gray);
+  font-size: 0.88rem;
+  line-height: 1.62;
+  margin-bottom: 0;
+}
+
+.shipping-cta-bar {
+  margin-top: 2.15rem;
+  padding: 1.45rem 1.75rem;
+  border-radius: var(--radius-md);
+  background: var(--chrome-surface-gradient), var(--bg-card);
+  border: 1px solid var(--chrome-edge);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.shipping-cta-bar strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  color: var(--text-white);
+  margin-bottom: 0.22rem;
+}
+
+.shipping-cta-bar p {
+  font-size: 0.88rem;
+  color: var(--text-gray);
+  max-width: 660px;
+}
+
+.shipping-cta-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* --- 4. Indicadores e Avaliacoes --- */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.15rem;
+}
+
+.stat-card {
+  background: var(--chrome-surface-gradient), var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-md);
+  padding: 1.85rem 1.4rem;
+  text-align: center;
+  transition: border-color 0.22s ease, transform 0.22s ease;
+}
+
+.stat-card:hover {
+  border-color: var(--chrome-edge-strong);
+  transform: translateY(-3px);
+}
+
+.stat-value {
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(1.85rem, 3vw, 2.45rem);
+  font-weight: 800;
+  line-height: 1.1;
+  background: var(--chrome-text-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  margin-bottom: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-gray);
+  line-height: 1.45;
+}
+
+.google-review-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-card);
+  border: 1px solid var(--chrome-edge);
+  margin-bottom: 1.75rem;
+}
+
+.google-review-info {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.google-review-stars {
+  color: #fbbf24;
+  font-size: 1.25rem;
+  letter-spacing: 0.08em;
+}
+
+.google-review-info strong {
+  display: block;
+  font-size: 0.98rem;
+}
+
+.google-review-info span {
+  font-size: 0.85rem;
+  color: var(--text-gray);
+}
+
+.testimonials-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.35rem;
+}
+
+.testimonial-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: inset 0 1px 0 var(--border-chrome);
+  border-radius: var(--radius-md);
+  padding: 1.65rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.testimonial-stars {
+  color: #fbbf24;
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  margin-bottom: 0.8rem;
+}
+
+.testimonial-quote {
+  font-size: 0.93rem;
+  color: var(--silver-bright);
+  line-height: 1.65;
+  flex-grow: 1;
+  margin-bottom: 1.2rem;
+}
+
+.testimonial-author strong {
+  display: block;
+  font-size: 0.92rem;
+  color: var(--text-white);
+}
+
+.testimonial-author span {
+  display: block;
+  font-size: 0.79rem;
+  color: var(--chrome-mid);
+  margin-top: 0.15rem;
+}

@@ -1,0 +1,48 @@
+/* ==========================================================================
+   Impressao limpa do comprovante de rastreamento
+   ========================================================================== */
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+    padding-bottom: 0 !important;
+  }
+
+  #cabecalho,
+  #inicio,
+  #servicos,
+  #materiais,
+  #portfolio,
+  #envio-nacional,
+  #sobre,
+  #avaliacoes,
+  #simulador,
+  #faq,
+  #contato,
+  footer,
+  .whatsapp-float,
+  .mobile-cta-bar,
+  #form-rastreio {
+    display: none !important;
+  }
+
+  #rastreio,
+  .panel-card,
+  .tracker-panel,
+  .tracker-summary,
+  .timeline-step,
+  .care-warranty-details,
+  .care-rule-item {
+    background: #ffffff !important;
+    color: #111827 !important;
+    border-color: #cbd5e1 !important;
+    box-shadow: none !important;
+    opacity: 1 !important;
+  }
+
+  .section-title {
+    background: none !important;
+    color: #111827 !important;
+  }
+}
