@@ -178,6 +178,13 @@ describe('Cromoforte HTTP integration tests', () => {
     assert.match(homeRes.body, /fetchpriority="high"/);
     assert.match(homeRes.body, /E-mail \(Opcional/);
     assert.doesNotMatch(homeRes.body, /id="customerEmail"[^>]*required/);
+    assert.match(homeRes.body, /<a href="#envio-nacional" class="nav-link">Envio<\/a>/);
+    assert.match(homeRes.body, /14 a 30 dias úteis/);
+    assert.match(homeRes.body, /class="mobile-cta-bar"/);
+    assert.match(homeRes.body, /Orçamento no WhatsApp/);
+    assert.match(homeRes.body, /Cromagem em Salvador/i);
+    assert.match(homeRes.body, /Archivo:wght@600;700;800/);
+    assert.doesNotMatch(homeRes.body, /\sstyle="/);
 
     const adminRes = await app.inject({ method: 'GET', url: '/admin' });
     assert.equal(adminRes.statusCode, 200);
