@@ -1,0 +1,64 @@
+/* ==========================================================================
+   Cromoforte - Design Tokens (Identidade Cromo, Grafite Profundo e Ciano Pontual)
+   ========================================================================== */
+
+:root {
+  /* Superficies escuras metalurgicas */
+  --bg-dark: #0c0e13;
+  --bg-darker: #07090d;
+  --bg-card: #131720;
+  --bg-card-alt: #171c27;
+  --bg-elevated: #1c222f;
+
+  /* Identidade Cromo & Prata Metalico (WCAG AA sobre fundos escuros) */
+  --chrome-bright: #f8fafc;
+  --chrome-mid: #d7dfe9;
+  --chrome-steel: #b4c0cf;
+  --chrome-edge: rgba(226, 232, 240, 0.2);
+  --chrome-edge-strong: rgba(241, 245, 249, 0.38);
+  --chrome-specular: rgba(255, 255, 255, 0.14);
+  --chrome-text-gradient: linear-gradient(
+    135deg,
+    #ffffff 0%,
+    #eef2f6 28%,
+    #cbd5e1 50%,
+    #f8fafc 72%,
+    #b8c5d6 100%
+  );
+  --chrome-surface-gradient: linear-gradient(
+    180deg,
+    rgba(248, 250, 252, 0.055) 0%,
+    rgba(148, 163, 184, 0.015) 36%,
+    transparent 100%
+  );
+  --chrome-button-gradient: linear-gradient(180deg, #f8fafc 0%, #dde4ee 54%, #cbd5e1 100%);
+  --chrome-button-hover: linear-gradient(180deg, #ffffff 0%, #edf2f7 55%, #dce4ee 100%);
+
+  /* Acento ciano pontual (foco, estado ativo, indicadores tecnicos) */
+  --accent-blue: #06b6d4;
+  --accent-blue-hover: #22d3ee;
+  --accent-blue-soft: rgba(6, 182, 212, 0.12);
+
+  /* Tipografia & Contraste */
+  --font-display: 'Archivo', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --silver-bright: #e6ebf2;
+  --text-white: #f8fafc;
+  --text-gray: #b4bdc9;
+  --text-muted: #8b95a5;
+
+  /* Bordas & Status */
+  --border-color: #262d3b;
+  --border-chrome: rgba(226, 232, 240, 0.18);
+  --success: #10b981;
+  --whatsapp-green: #147a3b;
+  --whatsapp-green-hover: #15803d;
+  --warning: #f59e0b;
+  --error: #ef4444;
+
+  /* Layout & Raios */
+  --header-height: 78px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+}

@@ -300,83 +300,94 @@ export async function registerPublicApiRoutes(app: FastifyInstance): Promise<voi
       VEHICLE_TYPES.find((v) => v.value === data.vehicleType)?.label ?? data.vehicleType;
     const partSummary = `${data.partName} (${vehicleLabel})`;
 
-    const [insertedQuote] = await db
-      .insert(quoteRequests)
-      .values({
-        trackingCode,
-        customerSegment: data.customerSegment,
-        customerName: data.customerName,
-        customerEmail: data.customerEmail,
-        customerPhoneDigits: data.customerPhone,
-        cityState: data.cityState,
-        companyDocument: data.companyDocument,
-        vehicleType: data.vehicleType,
-        partName: data.partName,
-        substrateMaterial: data.substrateMaterial,
-        serviceId: matchedService?.id ?? null,
-        serviceTitleSnapshot: data.serviceTitle,
-        partCondition: data.partCondition,
-        notes: data.notes,
-        status: 'pending',
-        emailNotifiedAt: null,
-        ipHash,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .returning({ id: quoteRequests.id });
+    const stage1Label = getOrderStageLabel(1);
+    const initialPublicNote =
+      'Solicitação técnica registrada na Cromoforte. Nossa equipe iniciará a avaliação da peça.';
 
-    const quoteId = insertedQuote?.id;
-    if (!quoteId) {
+    let quoteId: number;
+    try {
+      quoteId = await db.transaction(async (tx) => {
+        const [insertedQuote] = await tx
+          .insert(quoteRequests)
+          .values({
+            trackingCode,
+            customerSegment: data.customerSegment,
+            customerName: data.customerName,
+            customerEmail: data.customerEmail,
+            customerPhoneDigits: data.customerPhone,
+            cityState: data.cityState,
+            companyDocument: data.companyDocument,
+            vehicleType: data.vehicleType,
+            partName: data.partName,
+            substrateMaterial: data.substrateMaterial,
+            serviceId: matchedService?.id ?? null,
+            serviceTitleSnapshot: data.serviceTitle,
+            partCondition: data.partCondition,
+            notes: data.notes,
+            status: 'pending',
+            emailNotifiedAt: null,
+            ipHash,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning({ id: quoteRequests.id });
+
+        if (!insertedQuote?.id) {
+          throw new Error('QUOTE_INSERT_FAILED');
+        }
+
+        for (const att of savedAttachments) {
+          await tx.insert(quoteAttachments).values({
+            quoteRequestId: insertedQuote.id,
+            storedFilename: att.storedFilename,
+            originalFilename: att.originalFilename,
+            mimeType: att.mimeType,
+            sizeBytes: att.sizeBytes,
+            createdAt: now,
+          });
+        }
+
+        const [insertedOrder] = await tx
+          .insert(orders)
+          .values({
+            trackingCode,
+            quoteRequestId: insertedQuote.id,
+            customerName: data.customerName,
+            customerEmailNormalized: data.customerEmail.toLowerCase(),
+            customerPhoneLast4: phoneLast4,
+            customerPhoneDigits: data.customerPhone,
+            partSummary,
+            serviceTitle: data.serviceTitle,
+            currentStage: 1,
+            publicNote: initialPublicNote,
+            internalNote: null,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning({ id: orders.id });
+
+        if (!insertedOrder?.id) {
+          throw new Error('ORDER_INSERT_FAILED');
+        }
+
+        await tx.insert(orderStageHistory).values({
+          orderId: insertedOrder.id,
+          stage: 1,
+          stageLabel: stage1Label,
+          publicNote: initialPublicNote,
+          changedByUserId: null,
+          createdAt: now,
+        });
+
+        return insertedQuote.id;
+      });
+    } catch (err) {
+      req.log.error({ err }, 'Falha transacional ao registrar orçamento e pedido');
       await cleanupSavedAttachments();
       return reply.status(500).send({
         success: false,
         message: 'Falha interna ao registrar solicitação.',
       } satisfies QuoteSubmissionResponseDto);
-    }
-
-    for (const att of savedAttachments) {
-      await db.insert(quoteAttachments).values({
-        quoteRequestId: quoteId,
-        storedFilename: att.storedFilename,
-        originalFilename: att.originalFilename,
-        mimeType: att.mimeType,
-        sizeBytes: att.sizeBytes,
-        createdAt: now,
-      });
-    }
-
-    const stage1Label = getOrderStageLabel(1);
-    const initialPublicNote =
-      'Solicitação técnica registrada na Cromoforte. Nossa equipe iniciará a avaliação da peça.';
-
-    const [insertedOrder] = await db
-      .insert(orders)
-      .values({
-        trackingCode,
-        quoteRequestId: quoteId,
-        customerName: data.customerName,
-        customerEmailNormalized: data.customerEmail.toLowerCase(),
-        customerPhoneLast4: phoneLast4,
-        customerPhoneDigits: data.customerPhone,
-        partSummary,
-        serviceTitle: data.serviceTitle,
-        currentStage: 1,
-        publicNote: initialPublicNote,
-        internalNote: null,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .returning({ id: orders.id });
-
-    if (insertedOrder) {
-      await db.insert(orderStageHistory).values({
-        orderId: insertedOrder.id,
-        stage: 1,
-        stageLabel: stage1Label,
-        publicNote: initialPublicNote,
-        changedByUserId: null,
-        createdAt: now,
-      });
     }
 
     const mailSent = await sendQuoteNotificationEmail({

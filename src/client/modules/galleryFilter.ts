@@ -223,6 +223,27 @@ export function initGalleryAndLightbox(): void {
         renderLightboxItem(currentLightboxIdx + 1);
       } else if (event.key === 'ArrowLeft') {
         renderLightboxItem(currentLightboxIdx - 1);
+      } else if (event.key === 'Tab') {
+        const focusables = Array.from(
+          lightboxModal.querySelectorAll<HTMLElement>(
+            'button:not([disabled]):not([hidden]), a[href], [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (!first || !last) return;
+        const active = document.activeElement as HTMLElement | null;
+
+        if (event.shiftKey) {
+          if (!active || active === first || !lightboxModal.contains(active)) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (!active || active === last || !lightboxModal.contains(active)) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     });
   }

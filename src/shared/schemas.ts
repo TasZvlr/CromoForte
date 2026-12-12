@@ -53,9 +53,14 @@ export const quoteSimulatorSchema = z.object({
   customerEmail: z
     .string()
     .trim()
-    .email('Informe um endereço de e-mail válido.')
     .max(160, 'E-mail muito longo.')
-    .refine(noLineBreaks, 'Caracteres inválidos no e-mail.'),
+    .refine(noLineBreaks, 'Caracteres inválidos no e-mail.')
+    .refine(
+      (val) => val === '' || z.string().email().safeParse(val).success,
+      'Informe um endereço de e-mail válido.'
+    )
+    .optional()
+    .default(''),
   customerPhone: z
     .string()
     .trim()

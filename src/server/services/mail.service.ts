@@ -30,11 +30,13 @@ export async function sendQuoteNotificationEmail(
   const fromEmail = ENV.MAIL_FROM_ADDRESS || 'no-reply@cromoforte.local';
   const subject = `[Cromoforte ${payload.trackingCode}] Orçamento — ${payload.partName} (${payload.serviceTitle})`;
 
+  const customerEmailDisplay = payload.customerEmail.trim() || 'Não informado';
+
   if (ENV.MAIL_DRIVER === 'log' || !toEmail) {
     console.info(
-      `[Cromoforte MAIL LOG] Protocolo=${payload.trackingCode} | Cliente=${payload.customerName} <${payload.customerEmail}> | Peca=${payload.partName} | Servico=${payload.serviceTitle} | Fotos=${payload.attachmentCount}`
+      `[Cromoforte MAIL LOG] Protocolo=${payload.trackingCode} | Cliente=${payload.customerName} <${customerEmailDisplay}> | Peca=${payload.partName} | Servico=${payload.serviceTitle} | Fotos=${payload.attachmentCount}`
     );
-    return true;
+    return false;
   }
 
   const html = `<!DOCTYPE html>
@@ -50,7 +52,7 @@ export async function sendQuoteNotificationEmail(
       <td style="padding:22px 24px;font-size:14px;line-height:1.6;">
         <p><strong>Protocolo:</strong> ${escapeHtml(payload.trackingCode)}</p>
         <p><strong>Cliente:</strong> ${escapeHtml(payload.customerName)}</p>
-        <p><strong>E-mail:</strong> ${escapeHtml(payload.customerEmail)}</p>
+        <p><strong>E-mail:</strong> ${escapeHtml(customerEmailDisplay)}</p>
         <p><strong>Telefone:</strong> ${escapeHtml(payload.customerPhoneFormatted)}</p>
         <p><strong>Aplicação:</strong> ${escapeHtml(vehicleLabel)}</p>
         <p><strong>Peça:</strong> ${escapeHtml(payload.partName)}</p>
@@ -83,7 +85,11 @@ export async function sendQuoteNotificationEmail(
     await transporter.sendMail({
       from: `"${ENV.MAIL_FROM_NAME}" <${fromEmail}>`,
       to: toEmail,
-      replyTo: `"${payload.customerName.replace(/["\r\n]/g, '')}" <${payload.customerEmail}>`,
+      ...(payload.customerEmail.trim().length > 0
+        ? {
+            replyTo: `"${payload.customerName.replace(/["\r\n]/g, '')}" <${payload.customerEmail.trim()}>`,
+          }
+        : {}),
       subject,
       html,
     });

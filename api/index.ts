@@ -6,10 +6,15 @@ let appPromise: Promise<FastifyInstance> | null = null;
 
 async function getApp(): Promise<FastifyInstance> {
   if (!appPromise) {
-    appPromise = buildApp().then(async (app) => {
-      await app.ready();
-      return app;
-    });
+    appPromise = buildApp()
+      .then(async (app) => {
+        await app.ready();
+        return app;
+      })
+      .catch((err: unknown) => {
+        appPromise = null;
+        throw err;
+      });
   }
   return appPromise;
 }

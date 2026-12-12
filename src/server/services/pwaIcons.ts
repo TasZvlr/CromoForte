@@ -2,6 +2,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
+const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+
 const CRC_TABLE = new Uint32Array(256);
 for (let n = 0; n < 256; n += 1) {
   let c = n;
@@ -30,103 +32,194 @@ function pngChunk(type: string, data: Buffer): Buffer {
   return Buffer.concat([lenBuf, typeBuf, data, crcBuf]);
 }
 
-function renderCromoforteIconPng(size: number, maskable: boolean): Buffer {
-  const raw = Buffer.alloc(size * (size * 4 + 1));
-  const half = size / 2;
-  const scale = maskable ? 0.76 : 0.9;
-  const outerRingR = half * 0.68 * scale;
-  const outerRingThick = half * 0.08 * scale;
-  const cRadius = half * 0.41 * scale;
-  const cThick = half * 0.145 * scale;
-  const cornerR = maskable ? 0 : size * 0.2;
+interface DecodedRgbaImage {
+  width: number;
+  height: number;
+  rgba: Uint8Array;
+}
 
-  for (let y = 0; y < size; y += 1) {
-    const rowOffset = y * (size * 4 + 1);
-    raw[rowOffset] = 0; // Filter None
+function paethPredictor(a: number, b: number, c: number): number {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  if (pa <= pb && pa <= pc) return a;
+  if (pb <= pc) return b;
+  return c;
+}
 
-    for (let x = 0; x < size; x += 1) {
-      const px = rowOffset + 1 + x * 4;
-      const dx = x + 0.5 - half;
-      const dy = y + 0.5 - half;
-      const dist = Math.hypot(dx, dy);
+function decodePngRgba(buffer: Buffer): DecodedRgbaImage | null {
+  if (buffer.length < 24 || !buffer.subarray(0, 8).equals(PNG_SIGNATURE)) {
+    return null;
+  }
 
-      // Rounded rect alpha
-      let alpha = 255;
-      if (!maskable) {
-        const qx = Math.abs(dx) - (half - cornerR);
-        const qy = Math.abs(dy) - (half - cornerR);
-        const rDist = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - cornerR;
-        if (rDist > 0.7) {
-          alpha = 0;
-        } else if (rDist > -0.7) {
-          alpha = Math.round(((0.7 - rDist) / 1.4) * 255);
-        }
-      }
+  let width = 0;
+  let height = 0;
+  let bitDepth = 0;
+  let colorType = 0;
+  const idatParts: Buffer[] = [];
+  let offset = 8;
 
-      if (alpha === 0) {
-        raw[px] = 0;
-        raw[px + 1] = 0;
-        raw[px + 2] = 0;
-        raw[px + 3] = 0;
-        continue;
-      }
+  while (offset + 12 <= buffer.length) {
+    const length = buffer.readUInt32BE(offset);
+    const type = buffer.subarray(offset + 4, offset + 8).toString('ascii');
+    const dataStart = offset + 8;
+    const dataEnd = dataStart + length;
+    if (dataEnd + 4 > buffer.length) return null;
 
-      // Fundo industrial #0b1121 -> #0f172a
-      let r = 13;
-      let g = 20;
-      let b = 38;
+    if (type === 'IHDR' && length >= 13) {
+      width = buffer.readUInt32BE(dataStart);
+      height = buffer.readUInt32BE(dataStart + 4);
+      bitDepth = buffer[dataStart + 8] ?? 0;
+      colorType = buffer[dataStart + 9] ?? 0;
+    } else if (type === 'IDAT') {
+      idatParts.push(buffer.subarray(dataStart, dataEnd));
+    } else if (type === 'IEND') {
+      break;
+    }
+    offset = dataEnd + 4;
+  }
 
-      // Anel metalico prateado
-      const ringDiff = Math.abs(dist - outerRingR) - outerRingThick / 2;
-      if (ringDiff < 0.8) {
-        const t = Math.max(0, Math.min(1, 0.8 - ringDiff));
-        const shade = dy < 0 ? 232 : 165;
-        r = Math.round(r * (1 - t) + shade * t);
-        g = Math.round(g * (1 - t) + (shade + 6) * t);
-        b = Math.round(b * (1 - t) + (shade + 18) * t);
-      }
+  if (width <= 0 || height <= 0 || bitDepth !== 8 || (colorType !== 6 && colorType !== 2)) {
+    return null;
+  }
 
-      // Letra 'C' azul ciano #0ea5e9 (abertura a direita: -42 a +42 graus)
-      const angle = Math.atan2(dy, dx);
-      const isGap = Math.abs(angle) < 0.72;
-      const cDiff = Math.abs(dist - cRadius) - cThick / 2;
-      if (!isGap && cDiff < 0.8) {
-        const t = Math.max(0, Math.min(1, 0.8 - cDiff));
-        r = Math.round(r * (1 - t) + 14 * t);
-        g = Math.round(g * (1 - t) + 165 * t);
-        b = Math.round(b * (1 - t) + 233 * t);
-      }
+  const bpp = colorType === 6 ? 4 : 3;
+  const stride = width * bpp;
+  const inflated = zlib.inflateSync(Buffer.concat(idatParts));
+  if (inflated.length < height * (stride + 1)) return null;
 
-      raw[px] = r;
-      raw[px + 1] = g;
-      raw[px + 2] = b;
-      raw[px + 3] = alpha;
+  const recon = new Uint8Array(height * stride);
+  for (let y = 0; y < height; y += 1) {
+    const filter = inflated[y * (stride + 1)] ?? 0;
+    const srcRow = y * (stride + 1) + 1;
+    const dstRow = y * stride;
+
+    for (let x = 0; x < stride; x += 1) {
+      const raw = inflated[srcRow + x] ?? 0;
+      const a = x >= bpp ? (recon[dstRow + x - bpp] ?? 0) : 0;
+      const b = y > 0 ? (recon[dstRow - stride + x] ?? 0) : 0;
+      const c = x >= bpp && y > 0 ? (recon[dstRow - stride + x - bpp] ?? 0) : 0;
+
+      let val = raw;
+      if (filter === 1) val = (raw + a) & 0xff;
+      else if (filter === 2) val = (raw + b) & 0xff;
+      else if (filter === 3) val = (raw + ((a + b) >> 1)) & 0xff;
+      else if (filter === 4) val = (raw + paethPredictor(a, b, c)) & 0xff;
+
+      recon[dstRow + x] = val;
     }
   }
 
+  if (bpp === 4) {
+    return { width, height, rgba: recon };
+  }
+
+  const rgba = new Uint8Array(width * height * 4);
+  for (let i = 0, j = 0; i < recon.length; i += 3, j += 4) {
+    rgba[j] = recon[i] ?? 0;
+    rgba[j + 1] = recon[i + 1] ?? 0;
+    rgba[j + 2] = recon[i + 2] ?? 0;
+    rgba[j + 3] = 255;
+  }
+  return { width, height, rgba };
+}
+
+function encodePngRgba(width: number, height: number, rgba: Uint8Array): Buffer {
+  const raw = Buffer.alloc(height * (width * 4 + 1));
+  for (let y = 0; y < height; y += 1) {
+    const dstRow = y * (width * 4 + 1);
+    raw[dstRow] = 0;
+    raw.set(rgba.subarray(y * width * 4, (y + 1) * width * 4), dstRow + 1);
+  }
+
   const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0);
-  ihdr.writeUInt32BE(size, 4);
-  ihdr[8] = 8; // 8-bit depth
-  ihdr[9] = 6; // RGBA
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
   ihdr[10] = 0;
   ihdr[11] = 0;
   ihdr[12] = 0;
 
   const compressed = zlib.deflateSync(raw, { level: 9 });
-  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-
   return Buffer.concat([
-    signature,
+    PNG_SIGNATURE,
     pngChunk('IHDR', ihdr),
     pngChunk('IDAT', compressed),
     pngChunk('IEND', Buffer.alloc(0)),
   ]);
 }
 
+function resizeRgbaBilinear(
+  src: DecodedRgbaImage,
+  targetSize: number,
+  maskable: boolean
+): Uint8Array {
+  const out = new Uint8Array(targetSize * targetSize * 4);
+  const innerSize = maskable ? Math.round(targetSize * 0.78) : targetSize;
+  const offset = Math.floor((targetSize - innerSize) / 2);
+
+  // Fundo grafite escuro alinhado a identidade oficial da Cromoforte (#16191e)
+  for (let i = 0; i < out.length; i += 4) {
+    out[i] = 22;
+    out[i + 1] = 25;
+    out[i + 2] = 30;
+    out[i + 3] = 255;
+  }
+
+  for (let y = 0; y < innerSize; y += 1) {
+    const sy = ((y + 0.5) * src.height) / innerSize - 0.5;
+    const y0 = Math.max(0, Math.min(src.height - 1, Math.floor(sy)));
+    const y1 = Math.max(0, Math.min(src.height - 1, y0 + 1));
+    const fy = Math.max(0, Math.min(1, sy - y0));
+
+    for (let x = 0; x < innerSize; x += 1) {
+      const sx = ((x + 0.5) * src.width) / innerSize - 0.5;
+      const x0 = Math.max(0, Math.min(src.width - 1, Math.floor(sx)));
+      const x1 = Math.max(0, Math.min(src.width - 1, x0 + 1));
+      const fx = Math.max(0, Math.min(1, sx - x0));
+
+      const i00 = (y0 * src.width + x0) * 4;
+      const i10 = (y0 * src.width + x1) * 4;
+      const i01 = (y1 * src.width + x0) * 4;
+      const i11 = (y1 * src.width + x1) * 4;
+      const dst = ((y + offset) * targetSize + (x + offset)) * 4;
+
+      for (let c = 0; c < 4; c += 1) {
+        const top = (src.rgba[i00 + c] ?? 0) * (1 - fx) + (src.rgba[i10 + c] ?? 0) * fx;
+        const bot = (src.rgba[i01 + c] ?? 0) * (1 - fx) + (src.rgba[i11 + c] ?? 0) * fx;
+        out[dst + c] = Math.round(top * (1 - fy) + bot * fy);
+      }
+    }
+  }
+
+  return out;
+}
+
+async function isValidPngFile(filePath: string): Promise<boolean> {
+  try {
+    const handle = await fs.open(filePath, 'r');
+    try {
+      const header = Buffer.alloc(8);
+      const { bytesRead } = await handle.read(header, 0, 8, 0);
+      return bytesRead === 8 && header.equals(PNG_SIGNATURE);
+    } finally {
+      await handle.close();
+    }
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Garante que os icones PWA oficiais da Cromoforte existam em public/icons/.
+ * Os PNGs oficiais derivados de public/images/logo-cromoforte.jpg sao versionados
+ * e preservados no build; se algum variante estiver ausente, deriva automaticamente
+ * a partir de icon-512.png sem dependencias nativas (compativel com Windows, Linux e Vercel).
+ */
 export async function ensurePwaIconsGenerated(): Promise<void> {
   const iconsDir = path.resolve(process.cwd(), 'public/icons');
-
   const targets: Array<{ name: string; size: number; maskable: boolean }> = [
     { name: 'icon-192.png', size: 192, maskable: false },
     { name: 'icon-512.png', size: 512, maskable: false },
@@ -134,15 +227,43 @@ export async function ensurePwaIconsGenerated(): Promise<void> {
   ];
 
   try {
-    await fs.mkdir(iconsDir, { recursive: true });
-    for (const t of targets) {
-      const filePath = path.join(iconsDir, t.name);
-      try {
-        await fs.access(filePath);
-      } catch {
-        const pngBuffer = renderCromoforteIconPng(t.size, t.maskable);
-        await fs.writeFile(filePath, pngBuffer);
+    const missing: Array<{ name: string; size: number; maskable: boolean }> = [];
+    for (const target of targets) {
+      const ok = await isValidPngFile(path.join(iconsDir, target.name));
+      if (!ok) {
+        missing.push(target);
       }
+    }
+
+    if (missing.length === 0) {
+      return;
+    }
+
+    if (process.env.VERCEL) {
+      return;
+    }
+
+    await fs.mkdir(iconsDir, { recursive: true });
+    const masterPath = path.join(iconsDir, 'icon-512.png');
+    if (!(await isValidPngFile(masterPath))) {
+      console.warn(
+        '[Cromoforte PWA] icon-512.png oficial ausente em public/icons/. Regenere os icones a partir da logo oficial.'
+      );
+      return;
+    }
+
+    const masterBuffer = await fs.readFile(masterPath);
+    const decoded = decodePngRgba(masterBuffer);
+    if (!decoded) {
+      console.warn('[Cromoforte PWA] Não foi possível decodificar icon-512.png para derivação.');
+      return;
+    }
+
+    for (const target of missing) {
+      if (target.name === 'icon-512.png') continue;
+      const resized = resizeRgbaBilinear(decoded, target.size, target.maskable);
+      const pngBuffer = encodePngRgba(target.size, target.size, resized);
+      await fs.writeFile(path.join(iconsDir, target.name), pngBuffer);
     }
   } catch (err) {
     if (process.env.VERCEL) {

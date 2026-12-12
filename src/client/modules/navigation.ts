@@ -57,7 +57,7 @@ export function initNavigation(): void {
       const isCurrent = link.getAttribute('href') === `#${targetId}`;
       link.classList.toggle('active', isCurrent);
       if (isCurrent) {
-        link.setAttribute('aria-current', 'page');
+        link.setAttribute('aria-current', 'location');
       } else {
         link.removeAttribute('aria-current');
       }

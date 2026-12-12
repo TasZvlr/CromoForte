@@ -1,0 +1,134 @@
+/* ==========================================================================
+   CTA WhatsApp Flutuante (Desktop) e Barra Fixa de Conversao (Mobile <= 768px)
+   ========================================================================== */
+
+.whatsapp-float {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 950;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background-color: var(--whatsapp-green);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+  transition: transform 0.22s ease, background-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.whatsapp-float:hover {
+  background-color: var(--whatsapp-green-hover);
+  transform: translateY(-3px) scale(1.04);
+}
+
+.whatsapp-float svg {
+  width: 26px;
+  height: 26px;
+}
+
+.whatsapp-tooltip {
+  position: absolute;
+  right: calc(100% + 12px);
+  top: 50%;
+  transform: translateY(-50%);
+  background-color: var(--bg-card);
+  border: 1px solid var(--chrome-edge);
+  color: var(--text-white);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.45rem 0.85rem;
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+  pointer-events: none;
+}
+
+.whatsapp-float:hover .whatsapp-tooltip,
+.whatsapp-float:focus-visible .whatsapp-tooltip {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Barra fixa mobile oculta no desktop */
+.mobile-cta-bar {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  body.has-mobile-cta {
+    padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .whatsapp-float {
+    display: none;
+  }
+
+  .mobile-cta-bar {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 0.65rem;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 960;
+    padding: 0.68rem 0.9rem calc(0.68rem + env(safe-area-inset-bottom, 0px));
+    background: rgba(7, 9, 13, 0.96);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--chrome-edge);
+    box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.6);
+  }
+
+  .mobile-cta-whatsapp {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 48px;
+    padding: 0.75rem 1rem;
+    border-radius: 10px;
+    background-color: var(--whatsapp-green);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    color: #ffffff;
+    font-family: var(--font-display);
+    font-size: 0.92rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .mobile-cta-whatsapp:hover,
+  .mobile-cta-whatsapp:active {
+    background-color: var(--whatsapp-green-hover);
+  }
+
+  .mobile-cta-simular {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.42rem;
+    min-height: 48px;
+    padding: 0.75rem 0.95rem;
+    border-radius: 10px;
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--chrome-edge);
+    color: var(--text-white);
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .mobile-cta-whatsapp svg,
+  .mobile-cta-simular svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+}

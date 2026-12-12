@@ -1,5 +1,6 @@
 import {
   ALLOWED_UPLOAD_MIMES,
+  MAX_COMBINED_QUOTE_UPLOAD_BYTES,
   MAX_QUOTE_FILES,
   MAX_UPLOAD_FILE_BYTES,
   SUBSTRATE_MATERIALS,
@@ -7,6 +8,7 @@ import {
 import { quoteSimulatorSchema } from '../../shared/schemas.js';
 import type { QuoteSubmissionResponseDto } from '../../shared/types.js';
 import type { PrefillQuoteDetail } from './beforeAfter.js';
+import { optimizeImageForUpload } from './imageOptimize.js';
 
 export function formatPhoneBR(value: string): string {
   const digits = value.replace(/\D/g, '').slice(0, 11);
@@ -19,66 +21,45 @@ export function formatPhoneBR(value: string): string {
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7, 11)}`;
 }
 
-/**
- * Redimensiona fotos muito pesadas de celular (> 650 KB) para ate 1600px em JPEG de alta nitidez,
- * garantindo upload rapido em 4G e evitando o limite de 4.5 MB de payload em funcoes Serverless (Vercel).
- */
-export async function optimizeImageForUpload(file: File): Promise<File> {
-  if (file.size <= 650 * 1024) {
-    return file;
+function getCombinedBytes(files: readonly File[]): number {
+  return files.reduce((sum, f) => sum + f.size, 0);
+}
+
+function formatMegabytesPtBr(bytes: number): string {
+  return (bytes / (1024 * 1024)).toFixed(2).replace('.', ',');
+}
+
+async function fitFilesWithinCombinedBudget(
+  files: File[]
+): Promise<{ files: File[]; fits: boolean; totalBytes: number }> {
+  let current = [...files];
+  let totalBytes = getCombinedBytes(current);
+  if (totalBytes <= MAX_COMBINED_QUOTE_UPLOAD_BYTES) {
+    return { files: current, fits: true, totalBytes };
   }
 
-  return new Promise<File>((resolve) => {
-    const objectUrl = URL.createObjectURL(file);
-    const img = new Image();
+  const compressionPasses: ReadonlyArray<{ maxDim: number; quality: number }> = [
+    { maxDim: 1280, quality: 0.72 },
+    { maxDim: 1024, quality: 0.6 },
+  ];
 
-    img.onload = () => {
-      URL.revokeObjectURL(objectUrl);
-      const maxDim = 1600;
-      let { width, height } = img;
+  for (const pass of compressionPasses) {
+    current = await Promise.all(
+      current.map((file) =>
+        optimizeImageForUpload(file, {
+          maxDim: pass.maxDim,
+          quality: pass.quality,
+          forceReencode: true,
+        })
+      )
+    );
+    totalBytes = getCombinedBytes(current);
+    if (totalBytes <= MAX_COMBINED_QUOTE_UPLOAD_BYTES) {
+      return { files: current, fits: true, totalBytes };
+    }
+  }
 
-      if (width > maxDim || height > maxDim) {
-        const ratio = Math.min(maxDim / width, maxDim / height);
-        width = Math.max(1, Math.round(width * ratio));
-        height = Math.max(1, Math.round(height * ratio));
-      }
-
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        resolve(file);
-        return;
-      }
-
-      ctx.drawImage(img, 0, 0, width, height);
-      canvas.toBlob(
-        (blob) => {
-          if (!blob || blob.size >= file.size) {
-            resolve(file);
-            return;
-          }
-          const baseName = file.name.replace(/\.[^.]+$/, '') || 'peca';
-          resolve(
-            new File([blob], `${baseName}.jpg`, {
-              type: 'image/jpeg',
-              lastModified: Date.now(),
-            })
-          );
-        },
-        'image/jpeg',
-        0.84
-      );
-    };
-
-    img.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      resolve(file);
-    };
-
-    img.src = objectUrl;
-  });
+  return { files: current, fits: false, totalBytes };
 }
 
 export function initQuoteSimulator(): void {
@@ -240,6 +221,7 @@ export function initQuoteSimulator(): void {
       removeBtn.textContent = '×';
       removeBtn.addEventListener('click', () => {
         selectedFiles = selectedFiles.filter((_, i) => i !== idx);
+        clearFeedback();
         renderFilePreviews();
       });
 
@@ -284,17 +266,24 @@ export function initQuoteSimulator(): void {
         showError(`A foto "${rawFile.name}" excede 4 MB mesmo após otimização.`);
         continue;
       }
-      selectedFiles.push(optimized);
+
+      const candidateList = [...selectedFiles, optimized];
+      const budgetResult = await fitFilesWithinCombinedBudget(candidateList);
+      if (!budgetResult.fits) {
+        showError(
+          `As fotos juntas ultrapassam o limite combinado de 3,8 MB (${formatMegabytesPtBr(budgetResult.totalBytes)} MB). Remova uma foto ou selecione imagens menores.`
+        );
+        continue;
+      }
+
+      selectedFiles = budgetResult.files;
     }
     renderFilePreviews();
   });
 
   const csrfInput = form.querySelector<HTMLInputElement>('input[name="csrf_token"]');
 
-  async function ensureCsrfToken(): Promise<string> {
-    if (csrfInput && csrfInput.value.trim() !== '') {
-      return csrfInput.value.trim();
-    }
+  async function refreshCsrfToken(): Promise<string> {
     try {
       const res = await fetch('/api/csrf', {
         method: 'GET',
@@ -302,8 +291,8 @@ export function initQuoteSimulator(): void {
       });
       if (res.ok) {
         const data = (await res.json()) as { csrf_token?: string };
-        if (data.csrf_token && csrfInput) {
-          csrfInput.value = data.csrf_token;
+        if (data.csrf_token) {
+          if (csrfInput) csrfInput.value = data.csrf_token;
           return data.csrf_token;
         }
       }
@@ -311,6 +300,13 @@ export function initQuoteSimulator(): void {
       // Tratado no submit
     }
     return csrfInput?.value.trim() || '';
+  }
+
+  async function ensureCsrfToken(): Promise<string> {
+    if (csrfInput && csrfInput.value.trim() !== '') {
+      return csrfInput.value.trim();
+    }
+    return refreshCsrfToken();
   }
 
   function setLoading(loading: boolean): void {
@@ -365,12 +361,21 @@ export function initQuoteSimulator(): void {
       return;
     }
 
-    setLoading(true);
+    if (selectedFiles.length > 0) {
+      const budgetResult = await fitFilesWithinCombinedBudget(selectedFiles);
+      selectedFiles = budgetResult.files;
+      renderFilePreviews();
+      if (!budgetResult.fits) {
+        showError(
+          `As fotos selecionadas totalizam ${formatMegabytesPtBr(budgetResult.totalBytes)} MB e excedem o limite combinado de 3,8 MB. Remova uma foto antes de enviar.`
+        );
+        return;
+      }
+    }
 
-    try {
-      const csrfToken = await ensureCsrfToken();
+    const buildFormData = (token: string): FormData => {
       const fd = new FormData();
-      fd.set('csrf_token', csrfToken);
+      fd.set('csrf_token', token);
       fd.set('customerSegment', rawValues.customerSegment);
       fd.set('companyDocument', rawValues.companyDocument);
       fd.set('vehicleType', rawValues.vehicleType);
@@ -388,15 +393,33 @@ export function initQuoteSimulator(): void {
       for (const file of selectedFiles) {
         fd.append('photos', file);
       }
+      return fd;
+    };
 
-      const response = await fetch('/api/quotes', {
+    const postQuote = (token: string): Promise<Response> =>
+      fetch('/api/quotes', {
         method: 'POST',
         credentials: 'same-origin',
         headers: {
-          'X-CSRF-Token': csrfToken,
+          'X-CSRF-Token': token,
         },
-        body: fd,
+        body: buildFormData(token),
       });
+
+    setLoading(true);
+
+    try {
+      let csrfToken = await ensureCsrfToken();
+      let response = await postQuote(csrfToken);
+
+      // Auto-retry 1x em caso de 403 por token CSRF expirado
+      if (response.status === 403) {
+        const freshToken = await refreshCsrfToken();
+        if (freshToken) {
+          csrfToken = freshToken;
+          response = await postQuote(csrfToken);
+        }
+      }
 
       const payload = (await response.json()) as QuoteSubmissionResponseDto;
 

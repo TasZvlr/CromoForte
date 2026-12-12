@@ -1,0 +1,196 @@
+/* ==========================================================================
+   Hero Section - Acabamento Cromo Sobrio e Hierarquia Local SEO
+   ========================================================================== */
+
+#inicio {
+  padding-top: calc(var(--header-height) + 4.75rem);
+  padding-bottom: 6.25rem;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 68% 48% at 50% 10%, rgba(226, 232, 240, 0.11), transparent 72%),
+    radial-gradient(ellipse 40% 34% at 80% 72%, rgba(6, 182, 212, 0.06), transparent 68%),
+    linear-gradient(180deg, var(--bg-darker) 0%, var(--bg-dark) 100%);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.12);
+}
+
+#inicio::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(226, 232, 240, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(226, 232, 240, 0.045) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(circle at 50% 30%, rgba(0, 0, 0, 0.8), transparent 74%);
+  -webkit-mask-image: radial-gradient(circle at 50% 30%, rgba(0, 0, 0, 0.8), transparent 74%);
+  pointer-events: none;
+}
+
+.hero-content {
+  position: relative;
+  z-index: 1;
+  max-width: 880px;
+  margin-inline: auto;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.hero-emblem {
+  margin-bottom: 1.65rem;
+}
+
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.45rem 1.15rem;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(28, 34, 47, 0.9) 0%, rgba(19, 23, 32, 0.92) 100%);
+  border: 1px solid var(--chrome-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  color: var(--silver-bright);
+  font-size: 0.81rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  margin-bottom: 1.4rem;
+}
+
+.hero-badge svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent-blue-hover);
+  flex-shrink: 0;
+}
+
+.hero-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.hero-title-brand {
+  display: inline-block;
+  font-size: clamp(2.7rem, 6.2vw, 4.6rem);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: linear-gradient(
+    115deg,
+    #cbd5e1 0%,
+    #eef2f6 28%,
+    #ffffff 48%,
+    #cbd5e1 62%,
+    #f8fafc 82%,
+    #b8c5d6 100%
+  );
+  background-size: 240% 100%;
+  background-position: 100% 50%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: chrome-sheen 1.5s cubic-bezier(0.22, 1, 0.36, 1) 0.25s 1;
+}
+
+.hero-title:hover .hero-title-brand {
+  animation: chrome-sheen 1.15s cubic-bezier(0.25, 0.46, 0.45, 0.94) 1;
+}
+
+.hero-title-sub {
+  display: block;
+  font-size: clamp(1.02rem, 2vw, 1.32rem);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--chrome-mid);
+}
+
+.hero-slogan {
+  font-size: clamp(0.95rem, 1.55vw, 1.08rem);
+  font-weight: 500;
+  color: var(--silver-bright);
+  margin-bottom: 1.15rem;
+}
+
+.hero-description {
+  max-width: 700px;
+  color: var(--text-gray);
+  font-size: 1rem;
+  line-height: 1.75;
+  margin-bottom: 2.35rem;
+}
+
+.hero-description strong {
+  color: var(--text-white);
+  font-weight: 600;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.hero-quick-track {
+  margin-top: 1.25rem;
+}
+
+.hero-track-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  color: var(--text-gray);
+  transition: color 0.2s ease;
+}
+
+.hero-track-link svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent-blue-hover);
+  flex-shrink: 0;
+}
+
+.hero-track-link:hover {
+  color: var(--text-white);
+}
+
+.hero-pillars {
+  margin-top: 3.4rem;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem;
+  text-align: left;
+}
+
+.hero-pillar {
+  background: var(--chrome-surface-gradient), var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-md);
+  padding: 1.05rem 1.15rem;
+}
+
+.hero-pillar strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-white);
+  margin-bottom: 0.22rem;
+}
+
+.hero-pillar span {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--text-gray);
+  line-height: 1.48;
+}

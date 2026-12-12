@@ -63,7 +63,9 @@ export async function verifyAndLoadPublicOrder(
   let verified = false;
 
   if (trimmedVerifier.includes('@')) {
-    verified = safeCompareStrings(trimmedVerifier.toLowerCase(), order.customerEmailNormalized);
+    verified =
+      order.customerEmailNormalized.length > 0 &&
+      safeCompareStrings(trimmedVerifier.toLowerCase(), order.customerEmailNormalized);
   } else if (verifierDigits.length === 4) {
     verified = safeCompareStrings(verifierDigits, order.customerPhoneLast4);
   }

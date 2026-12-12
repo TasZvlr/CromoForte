@@ -50,15 +50,19 @@ function hydrateOnVisible(sectionId: string, loader: () => Promise<void>): void 
   const el = document.getElementById(sectionId);
   if (!el) return;
 
-  let started = false;
-  const run = (): void => {
-    if (started) return;
-    started = true;
-    void loader();
+  let loadPromise: Promise<void> | null = null;
+  let hydrated = false;
+  const run = (): Promise<void> => {
+    if (!loadPromise) {
+      loadPromise = loader().then(() => {
+        hydrated = true;
+      });
+    }
+    return loadPromise;
   };
 
   if (window.location.hash === `#${sectionId}` || !('IntersectionObserver' in window)) {
-    run();
+    void run();
     return;
   }
 
@@ -66,7 +70,7 @@ function hydrateOnVisible(sectionId: string, loader: () => Promise<void>): void 
     (entries) => {
       if (entries.some((entry) => entry.isIntersecting)) {
         observer.disconnect();
-        run();
+        void run();
       }
     },
     { rootMargin: '500px 0px' }
@@ -77,19 +81,35 @@ function hydrateOnVisible(sectionId: string, loader: () => Promise<void>): void 
   document.addEventListener(
     'click',
     (event: MouseEvent) => {
+      if (hydrated) return;
       const target = event.target as HTMLElement | null;
       if (!target) return;
-      if (
-        target.closest(`a[href="#${sectionId}"]`) ||
-        (sectionId === 'simulador' &&
-          target.closest('[data-select-service], [data-select-material]'))
-      ) {
+      const preselectBtn =
+        sectionId === 'simulador'
+          ? target.closest<HTMLElement>('[data-select-service], [data-select-material]')
+          : null;
+      if (target.closest(`a[href="#${sectionId}"]`) || preselectBtn) {
         observer.disconnect();
-        run();
+        void run().then(() => {
+          if (preselectBtn) {
+            preselectBtn.click();
+          }
+        });
       }
     },
     { passive: true }
   );
+
+  if (sectionId === 'simulador') {
+    window.addEventListener('cromoforte:prefill-quote', (event: Event) => {
+      if (hydrated) return;
+      const detail = (event as CustomEvent).detail;
+      observer.disconnect();
+      void run().then(() => {
+        window.dispatchEvent(new CustomEvent('cromoforte:prefill-quote', { detail }));
+      });
+    });
+  }
 }
 
 function registerServiceWorker(): void {
