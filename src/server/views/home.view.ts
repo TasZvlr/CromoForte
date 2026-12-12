@@ -460,14 +460,17 @@ export function renderHomePage(props: HomeViewProps): string {
   <meta property="og:url" content="${escapeHtml(SITE_CONFIG.siteUrl)}">
 
   <!-- PWA & Icons -->
-  <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" type="image/jpeg" href="/images/logo-cromoforte.jpg">
-  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest?v=2">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=2">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=2">
+  <link rel="shortcut icon" href="/favicon.ico?v=2">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
 
   <!-- Google Fonts: Poppins -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <!-- Schema.org LocalBusiness -->
   <script type="application/ld+json">${jsonLdHtml}</script>
@@ -486,7 +489,7 @@ export function renderHomePage(props: HomeViewProps): string {
 
       <nav id="nav-principal" aria-label="Navegação principal">
         <ul class="nav-list">
-          <li><a href="#inicio" class="nav-link active">Início</a></li>
+          <li><a href="#inicio" class="nav-link active" aria-current="page">Início</a></li>
           <li><a href="#servicos" class="nav-link">Serviços</a></li>
           <li><a href="#materiais" class="nav-link">Materiais</a></li>
           <li><a href="#portfolio" class="nav-link">Portfólio</a></li>
@@ -521,7 +524,7 @@ export function renderHomePage(props: HomeViewProps): string {
   <main id="conteudo-principal">
     <!-- 2. HERO SECTION -->
     <section id="inicio">
-      <div class="container hero-content" data-reveal="fade-up">
+      <div class="container hero-content">
         <div class="hero-emblem">
           ${renderLogo('hero', company.logoUrl)}
         </div>

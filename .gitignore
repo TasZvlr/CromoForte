@@ -15,3 +15,5 @@ storage/db/*.journal
 storage/uploads/quotes/*
 !storage/db/.gitkeep
 !storage/uploads/quotes/.gitkeep
+
+.vercel

@@ -1,10 +1,6 @@
 import './styles/CROMOFORTE.css';
-import { initBeforeAfterComparator } from './modules/beforeAfter.js';
-import { initGalleryAndLightbox } from './modules/galleryFilter.js';
 import { refreshIcons } from './modules/icons.js';
 import { initNavigation } from './modules/navigation.js';
-import { initOrderTracker } from './modules/orderTracker.js';
-import { initQuoteSimulator } from './modules/quoteSimulator.js';
 import { initScrollReveal } from './modules/scrollReveal.js';
 
 function initImageFallbacks(): void {
@@ -50,6 +46,52 @@ function initImageFallbacks(): void {
   }
 }
 
+function hydrateOnVisible(sectionId: string, loader: () => Promise<void>): void {
+  const el = document.getElementById(sectionId);
+  if (!el) return;
+
+  let started = false;
+  const run = (): void => {
+    if (started) return;
+    started = true;
+    void loader();
+  };
+
+  if (window.location.hash === `#${sectionId}` || !('IntersectionObserver' in window)) {
+    run();
+    return;
+  }
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect();
+        run();
+      }
+    },
+    { rootMargin: '500px 0px' }
+  );
+  observer.observe(el);
+
+  // Garante hidratacao imediata se usuario clicar em links/CTAs que apontam para a secao
+  document.addEventListener(
+    'click',
+    (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      if (
+        target.closest(`a[href="#${sectionId}"]`) ||
+        (sectionId === 'simulador' &&
+          target.closest('[data-select-service], [data-select-material]'))
+      ) {
+        observer.disconnect();
+        run();
+      }
+    },
+    { passive: true }
+  );
+}
+
 function registerServiceWorker(): void {
   if (!('serviceWorker' in navigator)) return;
   window.addEventListener('load', () => {
@@ -64,9 +106,26 @@ document.addEventListener('DOMContentLoaded', () => {
   initImageFallbacks();
   initNavigation();
   initScrollReveal();
-  initBeforeAfterComparator();
-  initGalleryAndLightbox();
-  initQuoteSimulator();
-  initOrderTracker();
+
+  // Carregamento sob demanda de modulos pesados abaixo da dobra (code splitting)
+  hydrateOnVisible('portfolio', async () => {
+    const [{ initBeforeAfterComparator }, { initGalleryAndLightbox }] = await Promise.all([
+      import('./modules/beforeAfter.js'),
+      import('./modules/galleryFilter.js'),
+    ]);
+    initBeforeAfterComparator();
+    initGalleryAndLightbox();
+  });
+
+  hydrateOnVisible('simulador', async () => {
+    const { initQuoteSimulator } = await import('./modules/quoteSimulator.js');
+    initQuoteSimulator();
+  });
+
+  hydrateOnVisible('rastreio', async () => {
+    const { initOrderTracker } = await import('./modules/orderTracker.js');
+    initOrderTracker();
+  });
+
   registerServiceWorker();
 });

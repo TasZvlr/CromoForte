@@ -18,12 +18,20 @@ export function escapeHtml(value: string): string {
 export function renderLogo(variant: LogoVariant = 'header', customLogoUrl?: string): string {
   const imgPath = (customLogoUrl?.trim() || SITE_CONFIG.logoImagePath.trim());
   if (imgPath !== '') {
-    const src = escapeHtml(imgPath);
+    const isDefaultOfficialLogo = imgPath === '/images/logo-cromoforte.jpg';
+    const resolvedPath = isDefaultOfficialLogo
+      ? variant === 'hero'
+        ? '/images/logo-cromoforte-hero.jpg'
+        : '/images/logo-cromoforte-sm.jpg'
+      : imgPath;
+    const src = escapeHtml(resolvedPath);
     if (variant === 'hero') {
-      return `<img src="${src}" alt="Cromoforte" class="brand-logo-img brand-logo-img--hero" decoding="async">`;
+      return `<img src="${src}" alt="Cromoforte" width="164" height="164" class="brand-logo-img brand-logo-img--hero" loading="eager" fetchpriority="high" decoding="sync">`;
     }
+    const size = variant === 'header' ? 44 : 40;
+    const loading = variant === 'footer' ? 'lazy' : 'eager';
     return `<span class="brand-lockup brand-lockup--${variant}">
-      <img src="${src}" alt="Cromoforte" class="brand-logo-img brand-logo-img--${variant}" decoding="async">
+      <img src="${src}" alt="Cromoforte" width="${size}" height="${size}" class="brand-logo-img brand-logo-img--${variant}" loading="${loading}" decoding="async">
       <span class="brand-wordmark" aria-hidden="true"><span class="brand-wordmark-main">Cromo</span><span class="brand-wordmark-accent">forte</span></span>
     </span>`;
   }

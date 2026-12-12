@@ -6,21 +6,90 @@ export function initNavigation(): void {
     document.querySelectorAll<HTMLAnchorElement>('#nav-principal .nav-link')
   );
 
+  // Deriva as secoes monitoradas diretamente dos links da navegacao principal
+  const trackedEntries: Array<{ id: string; section: HTMLElement; top: number }> = [];
+  const validNavIds = new Set<string>();
+
+  for (const link of navLinks) {
+    const href = (link.getAttribute('href') || '').trim();
+    if (!href.startsWith('#') || href.length <= 1) continue;
+    const id = href.slice(1);
+    const section = document.getElementById(id);
+    if (section && !validNavIds.has(id)) {
+      validNavIds.add(id);
+      trackedEntries.push({ id, section, top: 0 });
+    }
+  }
+
+  let currentActiveId = trackedEntries[0]?.id ?? 'inicio';
+  let isHeaderScrolled = false;
+  let cachedHeaderHeight = 80;
+  let cachedDocHeight = 0;
+  let manualLockId: string | null = null;
+  let manualLockTimer: number | null = null;
+  let scrollRafId: number | null = null;
+  let measureRafId: number | null = null;
+
+  // Cache de geometria fora do loop de scroll para evitar forced reflow por frame
+  function measureSectionOffsets(): void {
+    const scrollY = window.scrollY || window.pageYOffset;
+    cachedHeaderHeight = header ? header.offsetHeight : 80;
+    cachedDocHeight = document.documentElement.scrollHeight;
+    for (const entry of trackedEntries) {
+      entry.top = entry.section.getBoundingClientRect().top + scrollY;
+    }
+  }
+
+  function scheduleMeasure(): void {
+    if (measureRafId !== null) return;
+    measureRafId = window.requestAnimationFrame(() => {
+      measureRafId = null;
+      measureSectionOffsets();
+      updateScrollState();
+    });
+  }
+
+  function setActiveNav(targetId: string): void {
+    if (!validNavIds.has(targetId)) return;
+    currentActiveId = targetId;
+
+    for (const link of navLinks) {
+      const isCurrent = link.getAttribute('href') === `#${targetId}`;
+      link.classList.toggle('active', isCurrent);
+      if (isCurrent) {
+        link.setAttribute('aria-current', 'page');
+      } else {
+        link.removeAttribute('aria-current');
+      }
+    }
+  }
+
+  function lockManualSelection(targetId: string): void {
+    if (!validNavIds.has(targetId)) return;
+    manualLockId = targetId;
+    setActiveNav(targetId);
+
+    if (manualLockTimer !== null) {
+      window.clearTimeout(manualLockTimer);
+    }
+    manualLockTimer = window.setTimeout(() => {
+      manualLockId = null;
+      manualLockTimer = null;
+      updateScrollState();
+    }, 850);
+  }
+
   function setMenuOpen(isOpen: boolean): void {
     if (!nav || !menuToggle) return;
     nav.classList.toggle('is-open', isOpen);
     menuToggle.setAttribute('aria-expanded', String(isOpen));
-    menuToggle.setAttribute('aria-label', isOpen ? 'Fechar menu' : 'Abrir menu');
+    menuToggle.setAttribute('aria-label', isOpen ? 'Fechar menu' : 'Abrir menu de navegação');
   }
 
   if (menuToggle && nav) {
     menuToggle.addEventListener('click', () => {
       const isCurrentlyOpen = menuToggle.getAttribute('aria-expanded') === 'true';
       setMenuOpen(!isCurrentlyOpen);
-    });
-
-    navLinks.forEach((link) => {
-      link.addEventListener('click', () => setMenuOpen(false));
     });
 
     document.addEventListener('click', (event: MouseEvent) => {
@@ -40,48 +109,104 @@ export function initNavigation(): void {
     });
   }
 
-  const sectionIds = [
-    'inicio',
-    'servicos',
-    'sobre',
-    'antes-depois',
-    'galeria',
-    'visualizador-3d',
-    'simulador',
-    'rastreio',
-    'contato',
-  ] as const;
+  // Sincroniza clique imediato em links do header, rodape e ancora da marca
+  const anchorLinks = document.querySelectorAll<HTMLAnchorElement>(
+    '#nav-principal .nav-link[href^="#"], .footer-links a[href^="#"], .brand-link[href^="#"]'
+  );
+  anchorLinks.forEach((link) => {
+    link.addEventListener('click', () => {
+      const href = (link.getAttribute('href') || '').trim();
+      const targetId = href.startsWith('#') ? href.slice(1) : '';
+      if (targetId && validNavIds.has(targetId)) {
+        lockManualSelection(targetId);
+      }
+      if (nav?.contains(link)) {
+        setMenuOpen(false);
+      }
+    });
+  });
 
-  const sections = sectionIds
-    .map((id) => document.getElementById(id))
-    .filter((el): el is HTMLElement => el !== null);
+  function resolveActiveIdFromScroll(scrollY: number): string {
+    if (trackedEntries.length === 0) {
+      return currentActiveId;
+    }
+
+    if (cachedDocHeight > 0 && window.innerHeight + scrollY >= cachedDocHeight - 24) {
+      const lastEntry = trackedEntries[trackedEntries.length - 1];
+      return lastEntry ? lastEntry.id : currentActiveId;
+    }
+
+    const triggerLine = scrollY + cachedHeaderHeight + 110;
+    let resolvedId = trackedEntries[0]?.id ?? 'inicio';
+
+    for (const entry of trackedEntries) {
+      if (triggerLine >= entry.top) {
+        resolvedId = entry.id;
+      }
+    }
+
+    return resolvedId;
+  }
 
   function updateScrollState(): void {
     const scrollY = window.scrollY || window.pageYOffset;
 
-    if (header) {
-      header.classList.toggle('is-scrolled', scrollY > 20);
+    const nextScrolled = scrollY > 20;
+    if (header && nextScrolled !== isHeaderScrolled) {
+      isHeaderScrolled = nextScrolled;
+      header.classList.toggle('is-scrolled', nextScrolled);
     }
 
-    const headerOffset = (header ? header.offsetHeight : 80) + 100;
-    let activeId = 'inicio';
-
-    for (const section of sections) {
-      if (scrollY >= section.offsetTop - headerOffset) {
-        activeId = section.id;
+    if (manualLockId !== null) {
+      const lockedEntry = trackedEntries.find((e) => e.id === manualLockId);
+      if (lockedEntry) {
+        const expectedScroll = Math.max(0, lockedEntry.top - (cachedHeaderHeight + 16));
+        if (Math.abs(scrollY - expectedScroll) <= 32) {
+          manualLockId = null;
+          if (manualLockTimer !== null) {
+            window.clearTimeout(manualLockTimer);
+            manualLockTimer = null;
+          }
+        }
       }
+      return;
     }
 
-    if (window.innerHeight + scrollY >= document.documentElement.scrollHeight - 24) {
-      activeId = 'contato';
+    const nextActiveId = resolveActiveIdFromScroll(scrollY);
+    if (nextActiveId !== currentActiveId) {
+      setActiveNav(nextActiveId);
     }
+  }
 
-    navLinks.forEach((link) => {
-      const target = link.getAttribute('href');
-      link.classList.toggle('active', target === `#${activeId}`);
+  function scheduleScrollUpdate(): void {
+    if (scrollRafId !== null) return;
+    scrollRafId = window.requestAnimationFrame(() => {
+      scrollRafId = null;
+      updateScrollState();
     });
   }
 
-  window.addEventListener('scroll', updateScrollState, { passive: true });
+  function syncFromLocationHash(): void {
+    const hashId = window.location.hash.replace(/^#/, '').trim();
+    if (hashId && validNavIds.has(hashId)) {
+      lockManualSelection(hashId);
+      return;
+    }
+    setActiveNav(resolveActiveIdFromScroll(window.scrollY || window.pageYOffset));
+  }
+
+  measureSectionOffsets();
+  window.addEventListener('scroll', scheduleScrollUpdate, { passive: true });
+  window.addEventListener('resize', scheduleMeasure, { passive: true });
+  window.addEventListener('load', scheduleMeasure, { once: true });
+  window.addEventListener('hashchange', syncFromLocationHash);
+  window.addEventListener('popstate', syncFromLocationHash);
+
+  if ('ResizeObserver' in window) {
+    const ro = new ResizeObserver(() => scheduleMeasure());
+    ro.observe(document.body);
+  }
+
+  syncFromLocationHash();
   updateScrollState();
 }
